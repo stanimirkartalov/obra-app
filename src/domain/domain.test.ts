@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { BackupError, createBackup, readBackup, type BackupData } from './backup'
+import { parsePriceCsv, toPriceCsv } from './csv'
+import { formatMoney, parseHundredths, toInput } from './number'
+import { addDays, divRound, lineTotals, missingFields, quoteTotals } from './quote'
+import { samplePrices } from './samplePrices'
+import { emptyCompany, type Quote, type QuoteLine } from './types'
+
+const line = (qty: number | null, material: number | null, labor: number | null): QuoteLine => ({
+  id: 'l', nameBg: 'тест', nameEs: 'prueba', unit: 'm2', qty, material, labor,
+})
+
+describe('числа', () => {
+  it.each([
+    ['12', 1200], ['12,5', 1250], ['12.05', 1205], ['1.234,56', 123456], ['1,234.56', 123456],
+    ['1 234,50 €', 123450], ['0', 0],
+  ])('чете %s', (s, n) => expect(parseHundredths(s)).toBe(n))
+  it.each(['', 'abc', '-5', '1.234', '1,2,3', '12,345', '1e3', '99999999999'])(
+    'отказва „%s"', (s) => expect(parseHundredths(s)).toBeNull())
+  it('поле за въвеждане отива и се връща', () => {
+    for (const n of [0, 5, 50, 1205, 1250, 120000]) expect(parseHundredths(toInput(n))).toBe(n)
+  })
+  it('показва евро по испански', () =>
+    expect(formatMoney(123456).replace(/\s/g, ' ')).toBe('1.234,56 €'))
+})
+
+describe('сметки', () => {
+  it('закръгля половинката нагоре', () => {
+    expect(divRound(5, 10)).toBe(1)
+    expect(divRound(4, 10)).toBe(0)
+    expect(divRound(105 * 21, 100)).toBe(22) // 22,05
+    expect(divRound(50 * 21, 100)).toBe(11) // 10,50
+  })
+  it('редът е количество × единична цена и частите се събират точно', () => {
+    // 0,50 × 0,01 и 0,50 × 0,01: поотделно биха дали 0,02 вместо 0,01.
+    expect(lineTotals(line(50, 1, 1))).toEqual({ unitPrice: 2, material: 1, labor: 0, total: 1 })
+    expect(lineTotals(line(1250, 2000, 3000))).toEqual({
+      unitPrice: 5000, material: 25000, labor: 37500, total: 62500,
+    })
+  })
+  it('непълен ред няма сума', () => expect(lineTotals(line(null, 1, 1))).toBeNull())
+  it('смята 21% и 10%', () => {
+    const lines = [line(1000, 2000, 3000), line(100, 0, 10000)]
+    expect(quoteTotals(lines, 21)).toMatchObject({
+      material: 20000, labor: 40000, base: 60000, vat: 12600, total: 72600, materialShare: 3333,
+    })
+    expect(quoteTotals(lines, 10)).toMatchObject({ vat: 6000, total: 66000 })
+  })
+  it('точно 40% е разрешено, над 40% не, дори когато се закръгля на 40,00', () => {
+    expect(quoteTotals([line(100, 4000, 6000)], 10).overMaterialLimit).toBe(false)
+    const over = quoteTotals([line(100, 400001, 599999)], 10)
+    expect(over.materialShare).toBe(4000)
+    expect(over.overMaterialLimit).toBe(true)
+  })
+  it('празна оферта е нула', () =>
+    expect(quoteTotals([], 21)).toMatchObject({ total: 0, materialShare: 0, overMaterialLimit: false }))
+  it('големите суми остават точни', () => {
+    expect(lineTotals(line(100_000_000, 99_999_999, 1))?.total).toBe(1e14)
+  })
+  it('срокът минава през месец и година', () => {
+    expect(addDays('2026-12-15', 30)).toBe('2027-01-14')
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+  })
+})
+
+const quote = (): Quote => ({
+  id: 'q', siteId: 's', number: 'P-2026-001', date: '2026-01-10', validDays: 30,
+  startDate: '2026-02-01', durationDays: 10, description: 'Reforma', vatRate: 21,
+  lines: [line(100, 100, 100)], createdAt: 'x', approved: null,
+})
+const company = { ...emptyCompany(), name: 'Demo', taxId: 'B00000000', address: 'C/ Ejemplo 1', signature: 'data:image/png;base64,AA==' }
+const client = { name: 'Cliente Ejemplo', taxId: '', phone: '', email: '' }
+
+describe('готовност за одобрение', () => {
+  it('пълна оферта няма липси', () =>
+    expect(missingFields(quote(), company, client, 'C/ Ejemplo 2')).toEqual([]))
+  it('казва какво липсва', () => {
+    const q = { ...quote(), lines: [line(0, 1, 1)], validDays: null, startDate: '' }
+    expect(missingFields(q, emptyCompany(), client, ' ')).toEqual([
+      'companyName', 'companyTaxId', 'companyAddress', 'signature', 'address',
+      'incompleteLines', 'validDays', 'startDate',
+    ])
+  })
+})
+
+describe('ценова листа CSV', () => {
+  const head = 'code;category;name_bg;name_es;unit;material;labor\n'
+  it('експортът се импортира обратно', () => {
+    const rows = [...samplePrices, { ...samplePrices[0], code: 'X', nameEs: 'a; "b"\nc' }]
+    expect(parsePriceCsv(toPriceCsv(rows))).toEqual({ rows, errors: [] })
+  })
+  it('чете запетаи с десетични в кавички', () => {
+    const r = parsePriceCsv('code,category,name_bg,name_es,unit,material,labor\nA,,,Pintura,м²,"1,5",2\n')
+    expect(r.rows[0]).toMatchObject({ nameBg: 'Pintura', unit: 'm2', material: 150, labor: 200 })
+  })
+  it('при грешка не връща нищо и посочва реда', () => {
+    const r = parsePriceCsv(head + 'A;;;Uno;m2;1;1\nA;;;Dos;kg;-1;1\n')
+    expect(r.rows).toEqual([])
+    expect(r.errors).toEqual([
+      { line: 3, code: 'duplicate' }, { line: 3, code: 'unit' }, { line: 3, code: 'price' },
+    ])
+  })
+  it('отказва липсващи колони и празен файл', () => {
+    expect(parsePriceCsv('a;b\n1;2').errors[0].code).toBe('columns')
+    expect(parsePriceCsv('').errors[0].code).toBe('empty')
+  })
+})
+
+describe('резервно копие', () => {
+  const data = (): BackupData => ({
+    sites: [{ id: 's', client, address: 'C/ Ejemplo 2', notes: 'бележка', createdAt: 'x',
+      rooms: [{ id: 'r', kind: 'kitchen', name: '', area: 1250, notes: '' }] }],
+    photos: [1, 2].map((n) => ({ id: 'p' + n, siteId: 's', createdAt: 'x',
+      blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
+    prices: [{ id: 'i', ...samplePrices[0] }],
+    quotes: [quote(), { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
+  })
+  it('връща същите данни и снимки', async () => {
+    const back = readBackup(await (await createBackup(data())).text())
+    const { photos, ...rest } = data()
+    expect(back).toMatchObject(rest)
+    for (const [i, p] of photos.entries()) {
+      expect(back.photos[i].blob.type).toBe('image/jpeg')
+      expect(new Uint8Array(await back.photos[i].blob.arrayBuffer()))
+        .toEqual(new Uint8Array(await p.blob.arrayBuffer()))
+    }
+  })
+  it('отказва чужд или повреден файл', async () => {
+    const good = await (await createBackup(data())).text()
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":1', '"version":2'),
+      good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
+      expect(() => readBackup(bad)).toThrow(BackupError)
+  })
+})
