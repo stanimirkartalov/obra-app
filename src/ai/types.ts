@@ -1,0 +1,23 @@
+import type { MessageLang, Room } from '../domain/types'
+
+export interface ProtocolDraft {
+  wants: string[]
+  agreed: string[]
+  questions: string[]
+}
+
+/** Всичко, което приложението иска от доставчик. По-късно може да мине през сървър. */
+export interface AiProvider {
+  checkKey(): Promise<void>
+  transcribe(audio: Blob): Promise<string>
+  makeProtocol(transcript: string, rooms: Room[]): Promise<ProtocolDraft>
+  writeMessage(questions: string[], lang: MessageLang): Promise<string>
+}
+
+export type AiErrorCode = 'noKey' | 'key' | 'quota' | 'network' | 'service' | 'refused' | 'empty'
+
+export class AiError extends Error {
+  constructor(readonly code: AiErrorCode, detail = '') {
+    super(`${code} ${detail}`.trim())
+  }
+}

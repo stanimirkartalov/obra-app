@@ -2,10 +2,24 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Ограничава скриптовете и адресите, до които страницата може да стигне, защото API ключът е в браузъра.
+const csp = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:", "connect-src 'self' https://api.openai.com",
+  "object-src 'none'", "base-uri 'none'", "form-action 'none'",
+].join('; ')
+
 export default defineConfig({
   base: '/obra-app/',
   plugins: [
     react(),
+    {
+      name: 'csp',
+      apply: 'build',
+      transformIndexHtml: () => [
+        { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' },
+      ],
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png'],

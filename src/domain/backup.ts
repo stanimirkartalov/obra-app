@@ -1,6 +1,6 @@
 import {
-  ROOM_KINDS, UNITS, VAT_RATES,
-  type Photo, type PriceItem, type Quote, type Settings, type Site,
+  MESSAGE_LANGS, ROOM_KINDS, UNITS, VAT_RATES,
+  type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Site,
 } from './types'
 
 export interface BackupData {
@@ -8,11 +8,12 @@ export interface BackupData {
   photos: Photo[]
   prices: PriceItem[]
   quotes: Quote[]
+  protocols: Protocol[]
   settings: Settings[]
 }
 
 const FORMAT = 'obra-app-backup'
-const VERSION = 1
+const VERSION = 2 // 1: преди протоколите
 
 async function toBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -73,6 +74,11 @@ const backup = obj({
     })),
     approved: (v) => v === null || obj({ at: str, company, client, address: str })(v),
   })),
+  protocols: list(obj({
+    id, siteId: id, createdAt: str, consentAt: str, wants: str, agreed: str, message: str,
+    transcript: str, messageLang: oneOf(MESSAGE_LANGS),
+    questions: list(obj({ id, text: str, done: oneOf([true, false]) })),
+  })),
   settings: list(obj({
     key: oneOf(['main']), lang: oneOf(['bg', 'es']), company, quoteCounter: int, lastBackupAt: str,
   })),
@@ -87,13 +93,15 @@ export class BackupError extends Error {}
 export function readBackup(text: string): BackupData {
   try {
     const raw = JSON.parse(text)
-    if (raw?.format !== FORMAT || raw.version !== VERSION || !backup(raw)) throw new BackupError()
+    if (raw?.format !== FORMAT || ![1, VERSION].includes(raw.version)) throw new BackupError()
+    if (raw.version === 1) raw.protocols = []
+    if (!backup(raw)) throw new BackupError()
     const photos = raw.photos.map(
       ({ data, type, ...meta }: { data: string; type: string }) =>
         ({ ...meta, blob: fromBase64(data, type) }) as Photo,
     )
-    const { sites, prices, quotes, settings } = raw
-    return { sites, prices, quotes, settings, photos }
+    const { sites, prices, quotes, protocols, settings } = raw
+    return { sites, prices, quotes, protocols, settings, photos }
   } catch {
     throw new BackupError('invalid backup')
   }

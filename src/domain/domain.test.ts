@@ -114,6 +114,8 @@ describe('резервно копие', () => {
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
     prices: [{ id: 'i', ...samplePrices[0] }],
     quotes: [quote(), { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',
+      transcript: 'т', messageLang: 'ca', questions: [{ id: 'q', text: 'Кога?', done: false }] }],
     settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
   })
   it('връща същите данни и снимки', async () => {
@@ -138,9 +140,14 @@ describe('резервно копие', () => {
     const remote = await withLogo('https://example.com/a.png')
     expect(() => readBackup(remote)).toThrow(BackupError)
   })
+  it('приема копие от първата версия, без протоколи', async () => {
+    const { protocols: _, ...old } = JSON.parse(await (await createBackup(data())).text())
+    expect(readBackup(JSON.stringify({ ...old, version: 1 })).protocols).toEqual([])
+    expect(() => readBackup(JSON.stringify(old))).toThrow(BackupError)
+  })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
-    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":1', '"version":2'),
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":2', '"version":3'), good.replace('"done":false', '"done":1'),
       good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
       expect(() => readBackup(bad)).toThrow(BackupError)
   })

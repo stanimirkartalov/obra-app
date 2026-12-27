@@ -41,6 +41,46 @@ export interface Photo {
   createdAt: string
 }
 
+/** Чака обработка. Изтрива се заедно с аудиото, щом протоколът е готов. */
+export interface Recording {
+  id: string
+  siteId: string
+  createdAt: string
+  consentAt: string
+  seconds: number
+  /** Готов текст за всяка част. */
+  texts: string[]
+}
+
+export interface AudioChunk {
+  id: number
+  recordingId: string
+  part: number
+  blob: Blob
+}
+
+export interface Question {
+  id: string
+  text: string
+  done: boolean
+}
+
+export const MESSAGE_LANGS = ['es', 'ca'] as const
+export type MessageLang = (typeof MESSAGE_LANGS)[number]
+
+export interface Protocol {
+  id: string
+  siteId: string
+  createdAt: string
+  consentAt: string
+  wants: string
+  agreed: string
+  questions: Question[]
+  messageLang: MessageLang
+  message: string
+  transcript: string
+}
+
 export interface PriceItem {
   id: string
   code: string
