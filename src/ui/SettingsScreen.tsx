@@ -1,11 +1,13 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { AiError, deleteKey, getAi, getKey, saveKey, type AiErrorCode } from '../ai'
 import { db, readAll, replaceAll } from '../db'
 import { createBackup, readBackup } from '../domain/backup'
 import { formatDate, todayIso } from '../domain/quote'
 import type { Company } from '../domain/types'
 import { useT, type Lang } from '../i18n'
 import { readLogo } from '../images'
+import { AiErrorNote } from './Visit'
 import { FileActions, FileButton, Loading, Text, useRecord } from './common'
 
 function SignaturePad({ onSave }: { onSave: (dataUrl: string) => void }) {
@@ -64,6 +66,55 @@ function Logo({ logo, onChange }: { logo: string; onChange: (dataUrl: string) =>
         <FileButton label={t(logo ? 'changeLogo' : 'addLogo')} accept="image/*" onFiles={read} />
         {logo && <button className="danger" onClick={() => onChange('')}>{t('removeLogo')}</button>}
       </div>
+    </section>
+  )
+}
+
+function AiKey() {
+  const t = useT()
+  const [saved, setSaved] = useState(!!getKey())
+  const [draft, setDraft] = useState('')
+  const [state, setState] = useState<'' | 'busy' | 'ok' | AiErrorCode>('')
+  const check = async () => {
+    setState('busy')
+    try {
+      await getAi().checkKey()
+      setState('ok')
+    } catch (e) {
+      setState(e instanceof AiError ? e.code : 'service')
+    }
+  }
+  return (
+    <section>
+      <h2>{t('ai')}</h2>
+      <p>{t('aiKeyHelp')}</p>
+      {saved ? (
+        <>
+          <p>{t('aiKeySaved')}</p>
+          <div className="actions">
+            <button disabled={state === 'busy'} onClick={check}>{state === 'busy' ? t('preparing') : t('checkKey')}</button>
+            <button className="danger" onClick={() => {
+              if (!confirm(t('confirmDeleteKey'))) return
+              deleteKey()
+              setSaved(false)
+              setState('')
+            }}>{t('deleteKey')}</button>
+          </div>
+        </>
+      ) : (
+        <form autoComplete="off" onSubmit={(e) => {
+          e.preventDefault()
+          saveKey(draft)
+          setDraft('')
+          setSaved(true)
+          void check()
+        }}>
+          <Text label={t('aiKey')} type="password" value={draft} onChange={setDraft} />
+          <button className="primary" disabled={!draft.trim()}>{t('save')}</button>
+        </form>
+      )}
+      {state === 'ok' && <p className="note" role="status">{t('keyOk')}</p>}
+      {state && state !== 'ok' && state !== 'busy' && <AiErrorNote code={state} />}
     </section>
   )
 }
@@ -150,6 +201,7 @@ export function SettingsScreen() {
           </>
         ) : <SignaturePad onSave={(signature) => set({ signature })} />}
       </section>
+      <AiKey />
       <Backup />
       <section>
         <h2>{t('install')}</h2>

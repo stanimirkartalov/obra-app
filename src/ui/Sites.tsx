@@ -6,6 +6,8 @@ import { formatMoney, formatQty } from '../domain/number'
 import { ROOM_KINDS, type Photo, type Room, type RoomKind } from '../domain/types'
 import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
+import { activeRecording, stopRecording } from '../recorder'
+import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord } from './common'
 
 export function SiteList() {
@@ -153,6 +155,7 @@ export function SiteScreen({ id }: { id: string }) {
         })}>{t('addRoom')}</button>
       </section>
       <Photos siteId={id} />
+      <Recordings siteId={id} />
       <section>
         <h2>{t('quotes')}</h2>
         <ul className="list">
@@ -170,6 +173,7 @@ export function SiteScreen({ id }: { id: string }) {
       </section>
       <button className="link danger" onClick={async () => {
         if (!confirm(t('confirmDeleteSite'))) return
+        if (activeRecording.get()?.siteId === id) await stopRecording()
         await deleteSite(id)
         location.hash = '#/'
       }}>{t('deleteSite')}</button>

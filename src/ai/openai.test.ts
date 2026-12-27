@@ -1,0 +1,53 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { audioFileName, openAi } from './openai'
+import type { AiErrorCode } from './types'
+
+const reply = (body: unknown, status = 200) =>
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
+const output = (value: unknown) => ({
+  status: 'completed',
+  output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }],
+})
+const sent = () => vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+const fails = (p: Promise<unknown>, code: AiErrorCode) => expect(p).rejects.toMatchObject({ code })
+afterEach(() => vi.unstubAllGlobals())
+
+const ai = openAi('test-key')
+const draft = { wants: ['Нова баня'], agreed: [], questions: ['Какви плочки?'] }
+
+it('прави протокол, без да пази отговора и без лични данни', async () => {
+  reply(output(draft))
+  const room = { id: 'r', kind: 'bathroom' as const, name: 'на Иван', area: 1250, notes: 'тайна' }
+  expect(await ai.makeProtocol('текст', [room])).toEqual(draft)
+  const [url, init] = sent()
+  const body = JSON.parse(init.body as string)
+  expect(url).toBe('https://api.openai.com/v1/responses')
+  expect(body.store).toBe(false)
+  expect(JSON.parse(body.input)).toEqual({ rooms: [{ kind: 'bathroom', m2: 12.5 }], transcript: 'текст' })
+})
+it('праща аудиото с правилно разширение и езици', async () => {
+  reply({ text: ' Hola ' })
+  expect(await ai.transcribe(new Blob(['x'], { type: 'audio/mp4' }))).toBe('Hola')
+  const form = sent()[1].body as FormData
+  expect((form.get('file') as File).name).toBe('audio.m4a')
+  expect(form.getAll('languages[]')).toEqual(['bg', 'es', 'ca'])
+  expect(audioFileName('audio/webm')).toBe('audio.webm')
+})
+it('разпознава грешките', async () => {
+  for (const [status, code] of [[401, 'key'], [404, 'key'], [429, 'quota'], [500, 'service']] as const) {
+    reply({}, status)
+    await fails(ai.transcribe(new Blob()), code)
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError() }))
+  await fails(ai.checkKey(), 'network')
+})
+it('не приема отказ, прекъснат или повреден отговор', async () => {
+  reply({ status: 'completed', output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] })
+  await fails(ai.makeProtocol('x', []), 'refused')
+  for (const bad of [{ status: 'incomplete' }, output({ wants: 'x' }), output(null)]) {
+    reply(bad)
+    await fails(ai.makeProtocol('x', []), 'service')
+  }
+  reply(output({ message: ' ' }))
+  await fails(ai.writeMessage(['x'], 'ca'), 'service')
+})

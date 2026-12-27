@@ -7,6 +7,7 @@ import { LangContext, useT, type Key } from './i18n'
 import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
+import { ProtocolScreen, RecordingBar } from './ui/Visit'
 import { SiteList, SiteScreen } from './ui/Sites'
 import './style.css'
 
@@ -22,6 +23,7 @@ function useHash() {
 function Screen({ route, id }: { route: string; id: string }) {
   if (route === 'site') return <SiteScreen key={id} id={id} />
   if (route === 'quote') return <QuoteScreen key={id} id={id} />
+  if (route === 'protocol') return <ProtocolScreen key={id} id={id} />
   if (route === 'prices') return <PricesScreen />
   if (route === 'settings') return <SettingsScreen />
   return <SiteList />
@@ -60,6 +62,7 @@ function Shell() {
           <a key={key} href={href} aria-current={active ? 'page' : undefined}>{t(key)}</a>
         ))}
       </nav>
+      <RecordingBar />
       <main>
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
