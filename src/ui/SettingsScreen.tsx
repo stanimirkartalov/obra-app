@@ -5,6 +5,7 @@ import { createBackup, readBackup } from '../domain/backup'
 import { formatDate, todayIso } from '../domain/quote'
 import type { Company } from '../domain/types'
 import { useT, type Lang } from '../i18n'
+import { readLogo } from '../images'
 import { FileActions, FileButton, Loading, Text, useRecord } from './common'
 
 function SignaturePad({ onSave }: { onSave: (dataUrl: string) => void }) {
@@ -42,6 +43,28 @@ function SignaturePad({ onSave }: { onSave: (dataUrl: string) => void }) {
         }}>{t('clear')}</button>
       </div>
     </>
+  )
+}
+
+function Logo({ logo, onChange }: { logo: string; onChange: (dataUrl: string) => void }) {
+  const t = useT()
+  const [bad, setBad] = useState(false)
+  const read = async ([file]: File[]) => {
+    const url = await readLogo(file).catch(() => '')
+    setBad(!url)
+    if (url) onChange(url)
+  }
+  return (
+    <section>
+      <h2>{t('logo')}</h2>
+      <p className="muted">{t('logoHint')}</p>
+      {logo && <div className="logo"><img src={logo} alt={t('logo')} /></div>}
+      {bad && <p className="error" role="alert">{t('photoError')}</p>}
+      <div className="actions">
+        <FileButton label={t(logo ? 'changeLogo' : 'addLogo')} accept="image/*" onFiles={read} />
+        {logo && <button className="danger" onClick={() => onChange('')}>{t('removeLogo')}</button>}
+      </div>
+    </section>
   )
 }
 
@@ -117,6 +140,7 @@ export function SettingsScreen() {
           <Text label={t('email')} type="email" value={company.email} onChange={(email) => set({ email })} />
         </div>
       </section>
+      <Logo logo={company.logo ?? ''} onChange={(logo) => set({ logo })} />
       <section>
         <h2>{t('signature')}</h2>
         {company.signature ? (

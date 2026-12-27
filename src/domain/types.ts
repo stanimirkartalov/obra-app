@@ -71,6 +71,8 @@ export interface Company {
   email: string
   /** PNG като data URL, или празно. */
   signature: string
+  /** PNG като data URL. Липсва в записи отпреди появата на полето. */
+  logo?: string
 }
 
 export interface Quote {

@@ -49,9 +49,11 @@ const obj = (shape: Record<string, Check>): Check => (v) =>
 const date: Check = (v) => v === '' || (str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string))
 
 const client = obj({ name: str, taxId: str, phone: str, email: str })
+const png: Check = (v) => v === '' || (str(v) && (v as string).startsWith('data:image/png;base64,'))
 const company = obj({
   name: str, taxId: str, address: str, phone: str, email: str,
-  signature: (v) => v === '' || (str(v) && (v as string).startsWith('data:image/png;base64,')),
+  signature: png,
+  logo: (v) => v === undefined || png(v),
 })
 const backup = obj({
   sites: list(obj({

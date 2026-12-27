@@ -3,7 +3,10 @@ import { addDays, formatDate, lineTotals, quoteTotals } from './domain/quote'
 import type { Quote, Unit } from './domain/types'
 
 const UNIT_ES: Record<Unit, string> = { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' }
-const ACCENT = '#17443b'
+const ACCENT = '#2c3e50'
+const ORANGE = '#e67e22'
+const TOP = 26
+const HEADER = 64
 const MUTED = '#5c6662'
 
 /** Описание на документа. Работи само с одобрена оферта и нейното запазено копие на данните. */
@@ -24,7 +27,13 @@ export function quoteDocument(quote: Quote) {
 
   return {
     pageSize: 'A4',
-    pageMargins: [42, 42, 42, 48],
+    pageMargins: [42, TOP, 42, 48],
+    background: (page: number) => page > 1 ? null : {
+      canvas: [
+        { type: 'rect', x: 0, y: 0, w: 595.28, h: TOP * 2 + HEADER, color: ACCENT },
+        { type: 'rect', x: 0, y: TOP * 2 + HEADER, w: 595.28, h: 4, color: ORANGE },
+      ],
+    },
     info: { title: `Presupuesto ${quote.number}`, author: company.name },
     defaultStyle: { fontSize: 9.5, lineHeight: 1.15 },
     footer: (page: number, pages: number) => ({
@@ -36,20 +45,32 @@ export function quoteDocument(quote: Quote) {
     }),
     content: [
       {
-        columns: [
-          { text: 'PRESUPUESTO', fontSize: 22, bold: true, color: ACCENT },
-          {
-            width: 'auto', alignment: 'right',
-            stack: [
-              { text: `N.º ${quote.number}`, bold: true, fontSize: 11 },
-              `Fecha: ${formatDate(quote.date)}`,
-              `Válido hasta: ${formatDate(addDays(quote.date, quote.validDays!))}`,
-            ],
-          },
-        ],
+        // Фиксирана височина, за да съвпада с тъмната лента отзад.
+        table: {
+          widths: ['*', 'auto'],
+          heights: [HEADER],
+          body: [[
+            company.logo
+              ? { image: company.logo, fit: [230, HEADER] }
+              : { text: company.name, fontSize: 17, bold: true, color: '#fff', margin: [0, 4, 0, 0] },
+            {
+              color: '#fff', alignment: 'right',
+              stack: [
+                { text: 'PRESUPUESTO', fontSize: 17, bold: true },
+                { text: `N.º ${quote.number}`, bold: true },
+                `Fecha: ${formatDate(quote.date)}`,
+                `Válido hasta: ${formatDate(addDays(quote.date, quote.validDays!))}`,
+              ],
+            },
+          ]],
+        },
+        layout: {
+          defaultBorder: false,
+          paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+        },
       },
       {
-        margin: [0, 18, 0, 0], columnGap: 24,
+        margin: [0, TOP + 22, 0, 0], columnGap: 24,
         columns: [
           party('EMPRESA', [company.name, `NIF: ${company.taxId}`, company.address, company.phone, company.email]),
           party('CLIENTE', [client.name, client.taxId && `NIF/NIE: ${client.taxId}`, client.phone, client.email]),
@@ -103,7 +124,7 @@ export function quoteDocument(quote: Quote) {
             layout: {
               hLineWidth: (i: number) => (i === 2 ? 1 : 0),
               vLineWidth: () => 0,
-              hLineColor: () => ACCENT,
+              hLineColor: () => ORANGE,
               paddingTop: () => 4,
               paddingBottom: () => 3,
             },
