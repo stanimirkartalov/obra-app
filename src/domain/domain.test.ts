@@ -126,6 +126,18 @@ describe('резервно копие', () => {
         .toEqual(new Uint8Array(await p.blob.arrayBuffer()))
     }
   })
+  it('пази логото, приема стари копия без лого и отказва чужд адрес', async () => {
+    const withLogo = (logo?: string) => {
+      const d = data()
+      d.settings[0].company = { ...company, logo }
+      return createBackup(d).then((b) => b.text())
+    }
+    const logo = 'data:image/png;base64,AA=='
+    expect(readBackup(await withLogo(logo)).settings[0].company.logo).toBe(logo)
+    expect(readBackup(await withLogo()).settings[0].company.logo).toBeUndefined()
+    const remote = await withLogo('https://example.com/a.png')
+    expect(() => readBackup(remote)).toThrow(BackupError)
+  })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
     for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":1', '"version":2'),

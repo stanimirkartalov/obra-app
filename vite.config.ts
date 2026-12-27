@@ -15,8 +15,8 @@ export default defineConfig({
         description: 'Огледи и оферти за ремонти',
         lang: 'bg',
         display: 'standalone',
-        background_color: '#f4f3ef',
-        theme_color: '#17443b',
+        background_color: '#f3f5f7',
+        theme_color: '#2c3e50',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
