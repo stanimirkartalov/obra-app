@@ -1,0 +1,221 @@
+import { useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, newId } from '../db'
+import { formatMoney, formatQty } from '../domain/number'
+import { lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
+import { VAT_RATES, type PriceItem, type Quote, type QuoteLine, type Room } from '../domain/types'
+import { useT, type Key } from '../i18n'
+import { quotePdf } from '../pdf'
+import { Days, Decimal, FileActions, Loading, Text, UNIT_LABEL, UnitSelect, useRecord } from './common'
+
+const MISSING_LABEL: Record<MissingField, Key> = {
+  companyName: 'companyName', companyTaxId: 'companyTaxId', companyAddress: 'companyAddress',
+  signature: 'signature', clientName: 'clientName', address: 'siteAddress', description: 'description',
+  lines: 'linesMissing', incompleteLines: 'incompleteLines', date: 'date', validDays: 'validDays',
+  startDate: 'startDate', durationDays: 'durationDays',
+}
+
+function Picker({ onPick, onClose }: { onPick: (p: PriceItem) => void; onClose: () => void }) {
+  const t = useT()
+  const [query, setQuery] = useState('')
+  const items = useLiveQuery(() => db.prices.orderBy('code').toArray())
+  const q = query.trim().toLowerCase()
+  const found = items?.filter((i) =>
+    `${i.code} ${i.category} ${i.nameBg} ${i.nameEs}`.toLowerCase().includes(q))
+  return (
+    <div className="card">
+      <Text label={t('search')} type="search" value={query} onChange={setQuery} />
+      {found?.length === 0 && <p className="muted">{t('nothingFound')}</p>}
+      <ul className="list picker">
+        {found?.map((i) => (
+          <li key={i.id}>
+            <button onClick={() => onPick(i)}>
+              <strong>{i.nameBg}</strong>
+              <span>{i.nameEs}</span>
+              <small>{formatMoney(i.material + i.labor)} / {UNIT_LABEL[i.unit]}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={onClose}>{t('close')}</button>
+    </div>
+  )
+}
+
+function LineCard({ line, rooms, onChange, onDelete }: {
+  line: QuoteLine; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
+}) {
+  const t = useT()
+  const totals = lineTotals(line)
+  const areas = line.unit === 'm2' ? rooms.filter((r) => r.area) : []
+  return (
+    <div className="card">
+      {line.nameBg && <p className="line-name">{line.nameBg}</p>}
+      <Text label={t('nameEs')} value={line.nameEs} onChange={(nameEs) => onChange({ nameEs })} />
+      <div className="grid four">
+        <Decimal label={t('qty')} value={line.qty} onChange={(qty) => onChange({ qty })} />
+        <UnitSelect value={line.unit} onChange={(unit) => onChange({ unit })} />
+        <Decimal label={t('material')} value={line.material} onChange={(material) => onChange({ material })} />
+        <Decimal label={t('labor')} value={line.labor} onChange={(labor) => onChange({ labor })} />
+      </div>
+      {areas.length > 0 && (
+        <div className="chips" role="group" aria-label={t('fromRooms')}>
+          {areas.map((r) => (
+            <button key={r.id} onClick={() => onChange({ qty: r.area })}>{r.name || t(r.kind)} {formatQty(r.area!)} m²</button>
+          ))}
+        </div>
+      )}
+      <div className="title-row">
+        <button className="link danger" onClick={onDelete}>{t('delete')}</button>
+        <strong>{t('lineTotal')}: {totals ? formatMoney(totals.total) : '—'}</strong>
+      </div>
+    </div>
+  )
+}
+
+function Totals({ quote, onVat }: { quote: Quote; onVat?: (r: Quote['vatRate']) => void }) {
+  const t = useT()
+  const totals = quoteTotals(quote.lines, quote.vatRate)
+  return (
+    <section>
+      <h2>{t('totals')}</h2>
+      {onVat && (
+        <fieldset className="segmented">
+          <legend>{t('vat')}</legend>
+          {VAT_RATES.map((r) => (
+            <label key={r}>
+              <input type="radio" name="vat" checked={quote.vatRate === r} onChange={() => onVat(r)} />
+              <span>{r}%</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {quote.vatRate === 10 && <p className="note">{t('vat10')}</p>}
+      <dl className="totals">
+        <dt>{t('materials')}</dt><dd>{formatMoney(totals.material)}</dd>
+        <dt>{t('laborShort')}</dt><dd>{formatMoney(totals.labor)}</dd>
+        <dt>{t('materialShare')}</dt><dd className={totals.overMaterialLimit ? 'error' : ''}>{formatQty(totals.materialShare)}%</dd>
+        <dt>{t('base')}</dt><dd>{formatMoney(totals.base)}</dd>
+        <dt>{t('vat')} {quote.vatRate}%</dt><dd>{formatMoney(totals.vat)}</dd>
+        <dt className="grand">{t('total')}</dt><dd className="grand">{formatMoney(totals.total)}</dd>
+      </dl>
+      {totals.overMaterialLimit && <p className="note warn" role="status">{t('over40')}</p>}
+      <p className="muted">{t('onlyYou')}</p>
+    </section>
+  )
+}
+
+function ApprovedQuote({ quote, onReopen }: { quote: Quote; onReopen: () => void }) {
+  const t = useT()
+  const [file, setFile] = useState<File | null>()
+  useEffect(() => {
+    let live = true
+    quotePdf(quote).then((f) => live && setFile(f), (e) => { console.error(e); if (live) setFile(null) })
+    return () => { live = false }
+  }, [quote])
+  return (
+    <>
+      <p className="note">{t('approvedInfo')}</p>
+      {file === undefined && <p className="muted">{t('preparing')}</p>}
+      {file === null && <p className="error" role="alert">{t('pdfError')}</p>}
+      {file && <FileActions file={file} label={t('download')} />}
+      <section>
+        <h2>{t('lines')}</h2>
+        <ul className="list">
+          {quote.lines.map((l) => (
+            <li key={l.id} className="static">
+              <strong>{l.nameEs}</strong>
+              <span>{formatQty(l.qty!)} {UNIT_LABEL[l.unit]}</span>
+              <small>{formatMoney(lineTotals(l)!.total)}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <Totals quote={quote} />
+      <button onClick={() => confirm(t('confirmReopen')) && onReopen()}>{t('reopen')}</button>
+    </>
+  )
+}
+
+export function QuoteScreen({ id }: { id: string }) {
+  const t = useT()
+  const [quote, update] = useRecord(db.quotes, id)
+  const siteId = quote?.siteId ?? ''
+  const site = useLiveQuery(() => db.sites.get(siteId), [siteId])
+  const settings = useLiveQuery(() => db.settings.get('main'))
+  const [picking, setPicking] = useState(false)
+  if (!quote) return <Loading value={quote} />
+  if (!site || !settings) return <Loading value={undefined} />
+
+  const { company } = settings
+  const { client, address } = site
+  const missing = missingFields(quote, company, client, address)
+  const addLine = (line: Omit<QuoteLine, 'id' | 'qty'>) =>
+    update({ lines: [...quote.lines, { ...line, id: newId(), qty: null }] })
+
+  const approve = () => {
+    const over = quoteTotals(quote.lines, quote.vatRate).overMaterialLimit
+    if (quote.vatRate === 10 && over && !confirm(t('confirmApprove10'))) return
+    update({ approved: { at: new Date().toISOString(), company, client, address } })
+    scrollTo(0, 0)
+  }
+
+  return (
+    <>
+      <a className="back" href={`#/site/${site.id}`}>‹ {client.name || t('unnamed')}</a>
+      <div className="title-row">
+        <h1>{t('quote')} {quote.number}</h1>
+        <span className={`badge ${quote.approved ? 'ok' : ''}`}>{quote.approved ? t('approved') : t('draft')}</span>
+      </div>
+      {quote.approved ? (
+        <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} />
+      ) : (
+        <>
+          <section>
+            <Text label={t('description')} multiline value={quote.description} onChange={(description) => update({ description })} />
+            <div className="grid">
+              <Text label={t('date')} type="date" value={quote.date} onChange={(date) => update({ date })} />
+              <Days label={t('validDays')} value={quote.validDays} onChange={(validDays) => update({ validDays })} />
+              <Text label={t('startDate')} type="date" value={quote.startDate} onChange={(startDate) => update({ startDate })} />
+              <Days label={t('durationDays')} value={quote.durationDays} onChange={(durationDays) => update({ durationDays })} />
+            </div>
+          </section>
+          <section>
+            <h2>{t('lines')}</h2>
+            {quote.lines.map((line) => (
+              <LineCard key={line.id} line={line} rooms={site.rooms}
+                onChange={(p) => update({ lines: quote.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) })}
+                onDelete={() => confirm(t('confirmDelete')) && update({ lines: quote.lines.filter((l) => l.id !== line.id) })} />
+            ))}
+            {picking ? (
+              <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, unit, material, labor }) => {
+                addLine({ nameBg, nameEs, unit, material, labor })
+                setPicking(false)
+              }} />
+            ) : (
+              <div className="actions">
+                <button className="primary" onClick={() => setPicking(true)}>{t('addFromList')}</button>
+                <button onClick={() => addLine({ nameBg: '', nameEs: '', unit: 'ud', material: null, labor: null })}>{t('customLine')}</button>
+              </div>
+            )}
+          </section>
+          <Totals quote={quote} onVat={(vatRate) => update({ vatRate })} />
+          {missing.length > 0 && (
+            <div className="note">
+              <strong>{t('missing')}</strong>
+              <ul>{missing.map((m) => <li key={m}>{t(MISSING_LABEL[m])}</li>)}</ul>
+              {missing.some((m) => m.startsWith('company') || m === 'signature') && <p><a href="#/settings">{t('goSettings')}</a></p>}
+              {missing.some((m) => m === 'clientName' || m === 'address') && <p><a href={`#/site/${site.id}`}>{t('goSite')}</a></p>}
+            </div>
+          )}
+          <button className="primary wide" disabled={missing.length > 0} onClick={approve}>{t('approve')}</button>
+          <button className="link danger" onClick={async () => {
+            if (!confirm(t('confirmDelete'))) return
+            await db.quotes.delete(id)
+            location.hash = `#/site/${site.id}`
+          }}>{t('delete')}: {quote.number}</button>
+        </>
+      )}
+    </>
+  )
+}

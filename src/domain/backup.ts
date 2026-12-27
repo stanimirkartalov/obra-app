@@ -1,0 +1,98 @@
+import {
+  ROOM_KINDS, UNITS, VAT_RATES,
+  type Photo, type PriceItem, type Quote, type Settings, type Site,
+} from './types'
+
+export interface BackupData {
+  sites: Site[]
+  photos: Photo[]
+  prices: PriceItem[]
+  quotes: Quote[]
+  settings: Settings[]
+}
+
+const FORMAT = 'obra-app-backup'
+const VERSION = 1
+
+async function toBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+
+const fromBase64 = (data: string, type: string) =>
+  new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type })
+
+export async function createBackup(data: BackupData): Promise<Blob> {
+  const { photos, ...rest } = data
+  const head = JSON.stringify({ format: FORMAT, version: VERSION, ...rest })
+  // Снимките се добавят на части, за да не се държи един огромен текст в паметта.
+  const parts: BlobPart[] = [head.slice(0, -1), ',"photos":[']
+  for (const [i, { blob, ...meta }] of photos.entries())
+    parts.push((i ? ',' : '') + JSON.stringify({ ...meta, type: blob.type, data: await toBase64(blob) }))
+  parts.push(']}')
+  return new Blob(parts, { type: 'application/json' })
+}
+
+type Check = (v: unknown) => boolean
+const str: Check = (v) => typeof v === 'string'
+const id: Check = (v) => typeof v === 'string' && v !== ''
+const int: Check = (v) => Number.isSafeInteger(v) && (v as number) >= 0
+const intOrNull: Check = (v) => v === null || int(v)
+const oneOf = (list: readonly unknown[]): Check => (v) => list.includes(v)
+const list = (item: Check): Check => (v) => Array.isArray(v) && v.every(item)
+const obj = (shape: Record<string, Check>): Check => (v) =>
+  typeof v === 'object' && v !== null &&
+  Object.entries(shape).every(([k, check]) => check((v as Record<string, unknown>)[k]))
+const date: Check = (v) => v === '' || (str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string))
+
+const client = obj({ name: str, taxId: str, phone: str, email: str })
+const company = obj({
+  name: str, taxId: str, address: str, phone: str, email: str,
+  signature: (v) => v === '' || (str(v) && (v as string).startsWith('data:image/png;base64,')),
+})
+const backup = obj({
+  sites: list(obj({
+    id, client, address: str, notes: str, createdAt: str,
+    rooms: list(obj({ id, kind: oneOf(ROOM_KINDS), name: str, area: intOrNull, notes: str })),
+  })),
+  prices: list(obj({
+    id, code: str, category: str, nameBg: str, nameEs: str,
+    unit: oneOf(UNITS), material: int, labor: int,
+  })),
+  quotes: list(obj({
+    id, siteId: id, number: str, date, validDays: intOrNull, startDate: date,
+    durationDays: intOrNull, description: str, vatRate: oneOf(VAT_RATES), createdAt: str,
+    lines: list(obj({
+      id, nameBg: str, nameEs: str, unit: oneOf(UNITS),
+      qty: intOrNull, material: intOrNull, labor: intOrNull,
+    })),
+    approved: (v) => v === null || obj({ at: str, company, client, address: str })(v),
+  })),
+  settings: list(obj({
+    key: oneOf(['main']), lang: oneOf(['bg', 'es']), company, quoteCounter: int, lastBackupAt: str,
+  })),
+  photos: list(obj({
+    id, siteId: id, createdAt: str, data: str, type: oneOf(['image/jpeg', 'image/png', 'image/webp']),
+  })),
+})
+
+export class BackupError extends Error {}
+
+/** Проверява целия файл, преди да се пипне каквото и да е на устройството. */
+export function readBackup(text: string): BackupData {
+  try {
+    const raw = JSON.parse(text)
+    if (raw?.format !== FORMAT || raw.version !== VERSION || !backup(raw)) throw new BackupError()
+    const photos = raw.photos.map(
+      ({ data, type, ...meta }: { data: string; type: string }) =>
+        ({ ...meta, blob: fromBase64(data, type) }) as Photo,
+    )
+    const { sites, prices, quotes, settings } = raw
+    return { sites, prices, quotes, settings, photos }
+  } catch {
+    throw new BackupError('invalid backup')
+  }
+}

@@ -1,0 +1,102 @@
+/** Всички суми са цели числа в центове; всички количества са в стотни (12,5 m² = 1250). */
+export const UNITS = ['m2', 'ml', 'ud', 'h', 'pa'] as const
+export type Unit = (typeof UNITS)[number]
+
+export const VAT_RATES = [21, 10] as const
+export type VatRate = (typeof VAT_RATES)[number]
+
+export const ROOM_KINDS = [
+  'kitchen', 'bathroom', 'living', 'bedroom', 'hall', 'terrace', 'whole', 'other',
+] as const
+export type RoomKind = (typeof ROOM_KINDS)[number]
+
+export interface Room {
+  id: string
+  kind: RoomKind
+  name: string
+  area: number | null
+  notes: string
+}
+
+export interface Client {
+  name: string
+  taxId: string
+  phone: string
+  email: string
+}
+
+export interface Site {
+  id: string
+  client: Client
+  address: string
+  notes: string
+  rooms: Room[]
+  createdAt: string
+}
+
+export interface Photo {
+  id: string
+  siteId: string
+  blob: Blob
+  createdAt: string
+}
+
+export interface PriceItem {
+  id: string
+  code: string
+  category: string
+  nameBg: string
+  nameEs: string
+  unit: Unit
+  material: number
+  labor: number
+}
+
+/** null означава непопълнено или невалидно поле; такъв ред спира одобряването. */
+export interface QuoteLine {
+  id: string
+  nameBg: string
+  nameEs: string
+  unit: Unit
+  qty: number | null
+  material: number | null
+  labor: number | null
+}
+
+export interface Company {
+  name: string
+  taxId: string
+  address: string
+  phone: string
+  email: string
+  /** PNG като data URL, или празно. */
+  signature: string
+}
+
+export interface Quote {
+  id: string
+  siteId: string
+  number: string
+  date: string
+  validDays: number | null
+  startDate: string
+  durationDays: number | null
+  description: string
+  vatRate: VatRate
+  lines: QuoteLine[]
+  createdAt: string
+  /** Попълва се при одобрение, за да не се променя вече издадена оферта. */
+  approved: null | { at: string; company: Company; client: Client; address: string }
+}
+
+export interface Settings {
+  key: 'main'
+  lang: 'bg' | 'es'
+  company: Company
+  quoteCounter: number
+  lastBackupAt: string
+}
+
+export const emptyCompany = (): Company => ({
+  name: '', taxId: '', address: '', phone: '', email: '', signature: '',
+})

@@ -1,0 +1,87 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type { BackupData } from './domain/backup'
+import { samplePrices } from './domain/samplePrices'
+import { addDays, todayIso } from './domain/quote'
+import { emptyCompany, type Photo, type PriceItem, type Quote, type Settings, type Site } from './domain/types'
+
+export const db = new Dexie('obra-app') as Dexie & {
+  sites: EntityTable<Site, 'id'>
+  photos: EntityTable<Photo, 'id'>
+  prices: EntityTable<PriceItem, 'id'>
+  quotes: EntityTable<Quote, 'id'>
+  settings: EntityTable<Settings, 'key'>
+}
+
+db.version(1).stores({
+  sites: 'id, createdAt',
+  photos: 'id, siteId',
+  prices: 'id, code',
+  quotes: 'id, siteId',
+  settings: 'key',
+})
+
+export const newId = () => crypto.randomUUID()
+
+db.on('populate', () => {
+  db.settings.add({
+    key: 'main',
+    lang: navigator.language.startsWith('es') ? 'es' : 'bg',
+    company: emptyCompany(),
+    quoteCounter: 0,
+    lastBackupAt: '',
+  })
+  db.prices.bulkAdd(samplePrices.map((p) => ({ ...p, id: newId() })))
+})
+
+export async function createSite(): Promise<string> {
+  const id = newId()
+  await db.sites.add({
+    id, client: { name: '', taxId: '', phone: '', email: '' },
+    address: '', notes: '', rooms: [], createdAt: new Date().toISOString(),
+  })
+  return id
+}
+
+export const deleteSite = (id: string) =>
+  db.transaction('rw', db.sites, db.photos, db.quotes, async () => {
+    await db.photos.where('siteId').equals(id).delete()
+    await db.quotes.where('siteId').equals(id).delete()
+    await db.sites.delete(id)
+  })
+
+/** Броячът се пази отделно, за да не се повтори номер след изтрита оферта. */
+export const createQuote = (siteId: string) =>
+  db.transaction('rw', db.quotes, db.settings, async () => {
+    const settings = (await db.settings.get('main'))!
+    const n = settings.quoteCounter + 1
+    await db.settings.update('main', { quoteCounter: n })
+    const date = todayIso()
+    const id = newId()
+    await db.quotes.add({
+      id, siteId, number: `P-${date.slice(0, 4)}-${String(n).padStart(3, '0')}`,
+      date, validDays: 30, startDate: addDays(date, 30), durationDays: null,
+      description: '', vatRate: 21, lines: [], createdAt: new Date().toISOString(), approved: null,
+    })
+    return id
+  })
+
+export const readAll = (): Promise<BackupData> =>
+  db.transaction('r', db.tables, async () => ({
+    sites: await db.sites.toArray(),
+    photos: await db.photos.toArray(),
+    prices: await db.prices.toArray(),
+    quotes: await db.quotes.toArray(),
+    settings: await db.settings.toArray(),
+  }))
+
+/** Замества всичко наведнъж; при грешка старите данни остават. */
+export const replaceAll = (data: BackupData) =>
+  db.transaction('rw', db.tables, async () => {
+    const current = await db.settings.toArray()
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await db.sites.bulkAdd(data.sites)
+    await db.photos.bulkAdd(data.photos)
+    await db.prices.bulkAdd(data.prices)
+    await db.quotes.bulkAdd(data.quotes)
+    await db.settings.bulkAdd(data.settings.length ? data.settings : current)
+  })
