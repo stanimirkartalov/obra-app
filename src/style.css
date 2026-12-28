@@ -237,17 +237,8 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 @media (min-width: 640px) { .undo { bottom: 20px; } }
 /* Да не остава бутон под лентата „Върни“. */
 main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
-.demolition i { position: absolute; width: 6px; height: 6px; border-radius: 50%; }
-.beaver { position: absolute; left: 0; top: 0; width: 96px; }
-.beaver svg { display: block; width: 100%; overflow: visible; }
-.beaver.rolling .stand, .beaver:not(.rolling) .ball { display: none; }
-.ball { animation: spin .5s linear infinite; transform-origin: 55px 88px; }
-.beaver-jaw { animation: chew 210ms ease-in-out infinite alternate; transform-origin: 80px 56px; }
 .beaver-tail { animation: tap .7s ease-in-out infinite alternate; transform-origin: 42px 117px; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes chew { from { transform: scaleY(.35); } to { transform: none; } }
 @keyframes tap { to { transform: rotate(-7deg); } }
-.coffee .beaver-jaw { animation: none; transform: scaleY(.35); }
 .coffee .beaver-eye { animation: blink 4s infinite; transform-origin: 75px 33px; }
 .coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 47px 74px; }
 .coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 84px 87px; }
@@ -259,9 +250,16 @@ main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .pulling { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .pulling div { position: absolute; }
 .pulling svg { display: block; width: 100%; overflow: visible; }
-.pulling .beaver-jaw, .pulling .beaver-tail { animation: none; }
-.pulling .beaver-jaw { transform: scaleY(.35); }
+.pulling .beaver-tail { animation: none; }
 .cab { animation: engine .16s ease-in-out infinite alternate; }
 .beacon { animation: beacon .7s steps(2, jump-none) infinite; }
 @keyframes engine { to { transform: translateY(.6px); } }
 @keyframes beacon { from { fill: #ffd36b; } to { fill: #b85c00; } }
+.beaver-jaw { transform: scaleY(.35); transform-origin: 80px 56px; }
+.demolition i { position: absolute; opacity: 0; }
+.driller { position: absolute; left: 0; }
+.driller svg { display: block; width: 100%; overflow: visible; }
+.drill { animation: drill 64ms linear infinite alternate; }
+.driller-body { animation: shake 90ms linear infinite alternate; transform-origin: 50px 126px; }
+@keyframes drill { from { transform: translateY(-1px); } to { transform: translateY(2.5px); } }
+@keyframes shake { from { transform: rotate(3deg); } to { transform: translateY(.8px) rotate(4.500deg); } }
