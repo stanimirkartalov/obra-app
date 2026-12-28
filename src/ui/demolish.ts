@@ -1,7 +1,7 @@
 import { WORKER_SVG } from './worker'
 
-const WORK_MS = 900
-const FALL_MS = 650
+const WORK_MS = 2600
+const FALL_MS = 1100
 
 /** Копие на елемента в рамка със стиловете на родителя му, защото оригиналът се маха веднага. */
 function copyOf(el: HTMLElement): HTMLElement {
@@ -77,11 +77,11 @@ export function demolish(from: Element | null, remove: () => unknown) {
     const hit = (WORK_MS * (c + 0.3)) / cols
     const out = Math.random() - 0.5
     piece.animate([{ transform: 'none' }, { transform: `translate(${out * 8}px, ${3 + r * 2}px) rotate(${out * 5}deg)` }],
-      { delay: hit, duration: 90, fill: 'forwards' })
+      { delay: hit, duration: 160, fill: 'forwards' })
     piece.animate([
       { opacity: 1 },
       { transform: `translate(${out * 160}px, ${260 + Math.random() * 160}px) rotate(${out * 160}deg)`, opacity: 0 },
-    ], { delay: WORK_MS + (rows - 1 - r) * 60 + Math.random() * 80, duration: FALL_MS, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
+    ], { delay: WORK_MS + (rows - 1 - r) * 120 + Math.random() * 150, duration: FALL_MS, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
   }
 
   const digger = document.createElement('div')
@@ -94,7 +94,7 @@ export function demolish(from: Element | null, remove: () => unknown) {
   const end = Math.min(rect.right, innerWidth) - 84
   digger.animate([
     { transform: `translate(${start}px, -60px)`, opacity: 0 },
-    { transform: `translate(${start}px, 0)`, opacity: 1, offset: 0.12 },
+    { transform: `translate(${start}px, 0)`, opacity: 1, offset: 0.08 },
     { transform: `translate(${end}px, 0)`, opacity: 1, offset: 0.62 },
     { transform: `translate(${end + 6}px, -36px)`, opacity: 1, offset: 0.74 },
     { transform: `translate(${end + 20}px, 120px)`, opacity: 0 },
@@ -105,11 +105,11 @@ export function demolish(from: Element | null, remove: () => unknown) {
   const next = el.nextElementSibling
   if (!offscreen && next && el.matches('.card, .material')) {
     next.animate([{ marginTop: `${rect.height + margin}px` }, { marginTop: getComputedStyle(next).marginTop }],
-      { delay: WORK_MS + 200, duration: 300, easing: 'ease-in-out', fill: 'backwards' })
+      { delay: WORK_MS + 450, duration: 500, easing: 'ease-in-out', fill: 'backwards' })
   }
   el.style.display = 'none'
   void Promise.resolve(remove()).finally(() => setTimeout(() => {
     layer.remove()
     if (el.isConnected) el.style.display = ''
-  }, WORK_MS + FALL_MS + 250))
+  }, WORK_MS + FALL_MS + 500))
 }
