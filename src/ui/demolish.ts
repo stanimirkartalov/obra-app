@@ -1,7 +1,9 @@
-import { WORKER_SVG } from './worker'
+import { BEAVER_SVG } from './worker'
 
-const WORK_MS = 2600
-const FALL_MS = 1100
+const ENTER_MS = 500
+const EAT_MS = 2700
+const EXIT_MS = 650
+const SIZE = 96
 
 /** Копие на елемента в рамка със стиловете на родителя му, защото оригиналът се маха веднага. */
 function copyOf(el: HTMLElement): HTMLElement {
@@ -25,7 +27,30 @@ function copyOf(el: HTMLElement): HTMLElement {
 }
 
 /**
- * Изтрива веднага, а после показва как човечето къртѝ елемента. Анимацията е отгоре и не пречи на работата:
+ * Остатъкът след n хапки като SVG път. Яде се по колони, наляво-надясно, в една надолу, в следващата нагоре.
+ * Дъгите са следите от зъбите.
+ */
+export function leftover(n: number, xs: number[], ys: number[]): string {
+  const rows = ys.length - 1
+  const col = Math.floor(n / rows)
+  const eaten = n % rows
+  if (col >= xs.length - 1) return 'M0 0'
+  const down = col % 2 === 0
+  // При посока нагоре фигурата е същата, но огледална.
+  const y = (r: number) => ys[down ? r : rows - r]
+  const right = xs[xs.length - 1]
+  const bite = (x: number, r: number, size: number) => `A${size * 0.6} ${size * 0.6} 0 0 ${down ? 0 : 1} ${x} ${y(r)}`
+  const side = (x: number, from: number, to: number) => {
+    let path = ''
+    for (let r = from - 1; r >= to; r--) path += x === 0 ? `L0 ${y(r)}` : bite(x, r, Math.abs(y(r + 1) - y(r)))
+    return path
+  }
+  return `M${right} ${y(0)}L${right} ${y(rows)}L${xs[col]} ${y(rows)}` + side(xs[col], rows, eaten) +
+    (eaten ? bite(xs[col + 1], eaten, xs[col + 1] - xs[col]) + side(xs[col + 1], eaten, 0) : '') + 'Z'
+}
+
+/**
+ * Изтрива веднага, а после показва как бобърът изяжда елемента. Анимацията е отгоре и не пречи на работата:
  * дори приложението да се затвори по средата, изтритото вече е изтрито.
  */
 export function demolish(from: Element | null, remove: () => unknown) {
@@ -47,69 +72,58 @@ export function demolish(from: Element | null, remove: () => unknown) {
   layer.inert = true
   const cols = Math.min(6, Math.max(3, Math.round(rect.width / 80)))
   const rows = Math.min(3, Math.max(1, Math.round(height / 90)))
-  // Обща решетка с разместени върхове, за да пасват парчетата едно до друго.
-  const points = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: cols + 1 }, (_, c) => {
-    const wobble = (edge: boolean, size: number) => (edge ? 0 : (Math.random() - 0.5) * size * 0.6)
-    return [
-      (c * rect.width) / cols + wobble(c === 0 || c === cols, rect.width / cols),
-      hiddenAbove + (r * height) / rows + wobble(r === 0 || r === rows, height / rows),
-    ]
-  }))
-  const copy = copyOf(el)
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const piece = document.createElement('div')
-    piece.className = 'piece'
-    const corners = [points[r][c], points[r][c + 1], points[r + 1][c + 1], points[r + 1][c]]
-    Object.assign(piece.style, {
-      left: `${rect.left}px`, top: `${rect.top + shift}px`, width: `${rect.width}px`, height: `${rect.height}px`,
-      clipPath: `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join(',')})`,
-      transformOrigin: `${((c + 0.5) * rect.width) / cols}px ${hiddenAbove + ((r + 0.5) * height) / rows}px`,
-    })
-    piece.append(copy.cloneNode(true))
-    // cloneNode не копира въведеното в полетата и нарисуваното.
-    const same = (q: string) => [copy.querySelectorAll<HTMLElement>(q), piece.querySelectorAll<HTMLElement>(q)]
-    const [fromFields, toFields] = same('input, select, textarea')
-    fromFields.forEach((f, i) => { (toFields[i] as HTMLInputElement).value = (f as HTMLInputElement).value })
-    const [fromCanvas, toCanvas] = same('canvas')
-    fromCanvas.forEach((f, i) => (toCanvas[i] as HTMLCanvasElement).getContext('2d')?.drawImage(f as HTMLCanvasElement, 0, 0))
-    layer.append(piece)
+  // Първият и последният ред стигат до краищата, дори да са извън екрана.
+  const xs = Array.from({ length: cols + 1 }, (_, c) => (c * rect.width) / cols)
+  const ys = Array.from({ length: rows + 1 }, (_, r) => (r === 0 ? 0 : r === rows ? rect.height : hiddenAbove + (r * height) / rows))
+  const piece = document.createElement('div')
+  piece.className = 'piece'
+  Object.assign(piece.style, { left: `${rect.left}px`, top: `${rect.top + shift}px`, width: `${rect.width}px`, height: `${rect.height}px` })
+  piece.append(copyOf(el))
+  const beaver = document.createElement('div')
+  beaver.className = 'beaver rolling'
+  beaver.innerHTML = BEAVER_SVG
+  layer.append(piece, beaver)
 
-    const hit = (WORK_MS * (c + 0.3)) / cols
-    const out = Math.random() - 0.5
-    piece.animate([{ transform: 'none' }, { transform: `translate(${out * 8}px, ${3 + r * 2}px) rotate(${out * 5}deg)` }],
-      { delay: hit, duration: 160, fill: 'forwards' })
-    piece.animate([
-      { opacity: 1 },
-      { transform: `translate(${out * 160}px, ${260 + Math.random() * 160}px) rotate(${out * 160}deg)`, opacity: 0 },
-    ], { delay: WORK_MS + (rows - 1 - r) * 120 + Math.random() * 150, duration: FALL_MS, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
+  const bites = cols * rows
+  const total = ENTER_MS + EAT_MS + EXIT_MS
+  // Устата е вдясно на рисунката и малко над средата.
+  const at = (x: number, y: number) => `translate(${x - SIZE * 0.72}px, ${Math.min(Math.max(y - SIZE * 0.55, 4), innerHeight - SIZE * 1.2)}px)`
+  const steps: Keyframe[] = []
+  for (let n = 0; n < bites; n++) {
+    const c = Math.floor(n / rows)
+    const r = c % 2 ? rows - 1 - (n % rows) : n % rows
+    const x = rect.left + ((c + 0.6) * rect.width) / cols
+    const y = top + ((r + 0.5) * height) / rows
+    if (n === 0) steps.push({ transform: at(-SIZE / 2, y), easing: 'cubic-bezier(.2,.8,.3,1)' })
+    // Спира за всяка хапка и плавно минава към следващата.
+    steps.push({ transform: at(x, y), offset: (ENTER_MS + (n * EAT_MS) / bites) / total },
+      { transform: at(x, y), offset: (ENTER_MS + ((n + 0.55) * EAT_MS) / bites) / total, easing: 'cubic-bezier(.4,0,.2,1)' })
+    if (n === bites - 1) steps.push({ transform: at(x, y), offset: (ENTER_MS + EAT_MS) / total, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: at(innerWidth + SIZE * 1.5, y) })
+    setTimeout(() => {
+      piece.style.clipPath = `path('${leftover(n + 1, xs, ys)}')`
+      for (let i = 0; i < 3; i++) {
+        const crumb = document.createElement('i')
+        Object.assign(crumb.style, { left: `${x}px`, top: `${y}px`, background: ['#c3ced7', '#8fa6b5', '#e67e22'][i] })
+        crumb.animate([{ opacity: 1 }, { transform: `translate(${(Math.random() - 0.5) * 70}px, ${30 + Math.random() * 40}px) scale(.3)`, opacity: 0 }],
+          { duration: 500, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' })
+        layer.append(crumb)
+      }
+    }, ENTER_MS + ((n + 0.5) * EAT_MS) / bites)
   }
-
-  const digger = document.createElement('div')
-  digger.className = 'digger'
-  digger.innerHTML = WORKER_SVG
-  // Стои върху горния ръб, но никога извън екрана.
-  digger.style.top = `${Math.max(top - 78, 4)}px`
-  layer.append(digger)
-  const start = rect.left - 34
-  const end = Math.min(rect.right, innerWidth) - 84
-  digger.animate([
-    { transform: `translate(${start}px, -60px)`, opacity: 0 },
-    { transform: `translate(${start}px, 0)`, opacity: 1, offset: 0.08 },
-    { transform: `translate(${end}px, 0)`, opacity: 1, offset: 0.62 },
-    { transform: `translate(${end + 6}px, -36px)`, opacity: 1, offset: 0.74 },
-    { transform: `translate(${end + 20}px, 120px)`, opacity: 0 },
-  ], { duration: WORK_MS / 0.62, fill: 'forwards' })
+  beaver.animate(steps, { duration: total, fill: 'forwards' })
+  setTimeout(() => beaver.classList.remove('rolling'), ENTER_MS)
+  setTimeout(() => beaver.classList.add('rolling'), ENTER_MS + EAT_MS + 100)
   document.body.append(layer)
 
-  // Следващият елемент държи мястото празно, докато парчетата паднат.
+  // Следващият елемент държи мястото празно, докато бобърът се нахрани.
   const next = el.nextElementSibling
   if (!offscreen && next && el.matches('.card, .material')) {
     next.animate([{ marginTop: `${rect.height + margin}px` }, { marginTop: getComputedStyle(next).marginTop }],
-      { delay: WORK_MS + 450, duration: 500, easing: 'ease-in-out', fill: 'backwards' })
+      { delay: ENTER_MS + EAT_MS, duration: 500, easing: 'ease-in-out', fill: 'backwards' })
   }
   el.style.display = 'none'
   void Promise.resolve(remove()).finally(() => setTimeout(() => {
     layer.remove()
     if (el.isConnected) el.style.display = ''
-  }, WORK_MS + FALL_MS + 500))
+  }, total))
 }
