@@ -2,9 +2,9 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AiError, deleteKey, getAi, getKey, saveKey, type AiErrorCode } from '../ai'
 import { db, readAll, replaceAll } from '../db'
-import { createBackup, readBackup } from '../domain/backup'
+import { createBackup, createSettingsFile, readBackup, readSettingsFile } from '../domain/backup'
 import { formatDate, todayIso } from '../domain/quote'
-import type { Company } from '../domain/types'
+import type { Company, Settings } from '../domain/types'
 import { useT, type Lang } from '../i18n'
 import { readLogo } from '../images'
 import { AiErrorNote } from './Visit'
@@ -119,6 +119,30 @@ function AiKey() {
   )
 }
 
+/** Пренася фирмата, логото и подписа на друго устройство, без да пипа обектите и офертите там. */
+function Transfer({ settings }: { settings: Settings }) {
+  const t = useT()
+  const [bad, setBad] = useState(false)
+  const file = new File([createSettingsFile(settings)], 'obra-app-nastroiki.json', { type: 'application/json' })
+  const load = async ([f]: File[]) => {
+    setBad(false)
+    let next: Settings
+    try { next = readSettingsFile(await f.text(), (await db.settings.get('main'))!) } catch { setBad(true); return }
+    if (!confirm(`${t('confirmTransfer')} ${next.company.name || t('unnamed')}`)) return
+    await db.settings.put(next)
+    location.reload()
+  }
+  return (
+    <section>
+      <h2>{t('transfer')}</h2>
+      <p>{t('transferHelp')}</p>
+      <FileActions file={file} label={t('exportSettings')} />
+      <div className="actions"><FileButton label={t('importSettings')} onFiles={load} /></div>
+      {bad && <p className="error" role="alert">{t('badSettings')}</p>}
+    </section>
+  )
+}
+
 function Backup() {
   const t = useT()
   const last = useLiveQuery(async () => (await db.settings.get('main'))?.lastBackupAt)
@@ -202,6 +226,7 @@ export function SettingsScreen() {
         ) : <SignaturePad onSave={(signature) => set({ signature })} />}
       </section>
       <AiKey />
+      <Transfer settings={settings} />
       <Backup />
       <section>
         <h2>{t('install')}</h2>
