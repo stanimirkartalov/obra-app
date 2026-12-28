@@ -42,9 +42,22 @@ it('чете диктовка, без да праща цени и лични д�
   expect(JSON.parse(body.input)).toEqual({
     prices: [{ n: 0, bg: 'Боя', es: 'Pintura', unit: 'm2' }], rooms: [{ n: 0, kind: 'bedroom', m2: 12 }], transcript: 'боя в спалнята',
   })
+  reply(output({ items: [item] }))
+  await ai.readDictation('боя в детската', [], [{ ...room, name: 'Детска' }, room])
+  expect(JSON.parse(JSON.parse(sent()[1].body as string).input).rooms).toEqual(
+    [{ n: 0, kind: 'bedroom', m2: 12, name: 'Детска' }, { n: 1, kind: 'bedroom', m2: 12 }])
   for (const bad of [{ ...item, unit: 'kg' }, { ...item, quantity: '5' }, { ...item, rooms: null }]) {
     reply(output({ items: [bad] }))
     await fails(ai.readDictation('x', [price], [room]), 'service')
+  }
+})
+it('чете помещения от диктовка', async () => {
+  const room = { kind: 'hall', name: '', area: 7, length: null, width: null, perimeter: null, height: null }
+  reply(output({ rooms: [room] }))
+  expect(await ai.readRooms('коридор')).toEqual([room])
+  for (const bad of [{ ...room, kind: 'garage' }, { ...room, area: '7' }, { kind: 'hall', name: '' }]) {
+    reply(output({ rooms: [bad] }))
+    await fails(ai.readRooms('x'), 'service')
   }
 })
 it('праща аудиото с правилно разширение и езици', async () => {
