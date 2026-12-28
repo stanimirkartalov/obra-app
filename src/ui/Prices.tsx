@@ -29,7 +29,7 @@ function Editor({ item, isNew, last, taken, onClose }: { item: Draft; isNew: boo
         })
         onClose()
       }
-      await (isNew && last ? build('.list li', save) : save())
+      await (isNew && last ? build(save) : save())
     }}>
       <div className="grid">
         <Text label={t('code')} value={draft.code} onChange={(v) => set({ code: v })} />
@@ -124,7 +124,7 @@ export function PricesScreen() {
           setQueue((q) => [...q, ...unfinished])
         }
         // Непълните се отварят веднага и екранът отива при тях.
-        return changes.every(isReady) && !editing ? build('.list li', save) : save()
+        return changes.every(isReady) && !editing ? build(save) : save()
       }} />
       <div className="actions">
         <FileButton label={t('importCsv')} accept=".csv,text/csv,text/plain" onFiles={read} />
