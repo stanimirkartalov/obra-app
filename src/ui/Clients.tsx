@@ -61,12 +61,16 @@ export function ClientList() {
 
 export function NewSite() {
   const t = useT()
-  const create = (clientId?: string) => buildOnce('.hero', async () => { location.replace(`#/site/${await createSite(clientId)}`) })
+  const [busy, setBusy] = useState(false)
+  const create = (clientId?: string) => buildOnce('.hero', async () => {
+    setBusy(true)
+    try { location.replace(`#/site/${await createSite(clientId)}`) } finally { setBusy(false) }
+  })
   return (
     <>
       <a className="back" href="#/">‹ {t('sites')}</a>
       <h1>{t('whoIsClient')}</h1>
-      <button className="primary wide new-client" onClick={() => create()}>+ {t('newClient')}</button>
+      <button className="primary wide new-client" onClick={() => create()}>{busy ? t('preparing') : `+ ${t('newClient')}`}</button>
       <h2>{t('existingClient')}</h2>
       <ClientPicker onPick={(c) => create(c.id)} />
     </>

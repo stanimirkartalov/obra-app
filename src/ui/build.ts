@@ -1,3 +1,4 @@
+import { isStill, watchFrames } from '../health'
 import { FORKLIFT, FORKLIFT_ART } from './worker'
 
 const DRIVE_MS = 2500
@@ -19,7 +20,7 @@ export async function build(selector: string, add: () => unknown) {
   const find = () => [...document.querySelectorAll<HTMLElement>(`main :is(${selector})`)]
   const before = new Set(find())
   await add()
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (isStill()) return
   const deadline = performance.now() + 1500
   const look = () => {
     const added = find().filter((el) => !before.has(el))
@@ -116,4 +117,5 @@ function pull(added: HTMLElement[]) {
   let timer = setTimeout(leave, total)
   events.forEach((e) => addEventListener(e, finish, { capture: true, passive: true }))
   stop = finish
+  watchFrames(layer, finish)
 }

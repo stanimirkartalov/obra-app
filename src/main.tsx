@@ -6,6 +6,8 @@ import { db } from './db'
 import { LangContext, useT, type Key } from './i18n'
 import { ClientList, ClientScreen, NewSite } from './ui/Clients'
 import { Icon, type IconName } from './ui/layout'
+import { startHealth } from './health'
+import { StuckNote } from './ui/Health'
 import { lastDeleted, revision, UNDO_MS } from './ui/remove'
 import { useStore } from './store'
 import { PricesScreen } from './ui/Prices'
@@ -74,7 +76,13 @@ function Shell() {
   useEffect(() => {
     const onFail = () => setFailed(true)
     addEventListener('unhandledrejection', onFail)
-    const reload = registerSW({ onNeedRefresh: () => setApplyUpdate(() => () => void reload(true)) })
+    const reload = registerSW({
+      onNeedRefresh: () => setApplyUpdate(() => () => void reload(true)),
+      // Инсталираното приложение често само се връща на екран, без да се зарежда; тогава пита за нова версия.
+      onRegisteredSW: (_url, sw) => document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) void sw?.update().catch(() => {})
+      }),
+    })
     void navigator.storage?.persist?.()
     return () => removeEventListener('unhandledrejection', onFail)
   }, [])
@@ -95,6 +103,7 @@ function Shell() {
       </nav>
       <RecordingBar />
       <main>
+        <StuckNote />
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
         {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
@@ -108,8 +117,9 @@ function Shell() {
 function App() {
   const lang = useLiveQuery(async () => (await db.settings.get('main'))?.lang ?? 'bg')
   useEffect(() => { if (lang) document.documentElement.lang = lang }, [lang])
-  if (!lang) return null
+  if (!lang) return <LangContext value={navigator.language.startsWith('es') ? 'es' : 'bg'}><main><StuckNote /></main></LangContext>
   return <LangContext value={lang}><Shell /></LangContext>
 }
 
+startHealth()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

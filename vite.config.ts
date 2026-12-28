@@ -11,6 +11,8 @@ const csp = [
 
 export default defineConfig({
   base: '/obra-app/',
+  // Час на публикуването, за да се вижда коя версия е на телефона.
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     react(),
     {

@@ -1,3 +1,4 @@
+import { isStill, watchFrames } from '../health'
 import { DRILLER_ART } from './worker'
 
 const WORK_MS = 2600
@@ -35,7 +36,7 @@ function copyOf(el: HTMLElement): HTMLElement {
  */
 export function demolish(from: Element | null, remove: () => unknown) {
   const el = (from?.closest('.material, .card, .hero, .note, li') ?? document.querySelector('.hero, main h1')) as HTMLElement | null
-  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return void remove()
+  if (!el || isStill()) return void remove()
 
   const rect = el.getBoundingClientRect()
   const margin = parseFloat(getComputedStyle(el).marginBottom) || 0
@@ -125,6 +126,7 @@ export function demolish(from: Element | null, remove: () => unknown) {
   steps.push({ transform: `translateX(${innerWidth + 20}px)`, offset: 1 })
   driller.animate(steps, { duration: total, fill: 'forwards' })
   document.body.append(layer)
+  watchFrames(layer, () => layer.remove())
 
   // Следващият елемент държи мястото празно, докато парчетата паднат.
   const next = el.nextElementSibling
