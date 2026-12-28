@@ -30,15 +30,17 @@ export async function build(selector: string, add: () => unknown) {
 }
 
 let creating = false
-let last = { selector: '', doneAt: 0, freeAt: 0 }
+let last = { button: null as Element | null, doneAt: 0, freeAt: 0 }
 
 /**
  * Създаване от бутон: едно натискане прави един запис. Ако телефонът забие, натрупаните натискания
  * идват накуп, затова се пропуска всяко отпреди края на предишното създаване.
  */
 export async function buildOnce(selector: string, add: () => unknown) {
-  const tappedAt = window.event?.timeStamp ?? performance.now()
-  if (creating || tappedAt < (selector === last.selector ? last.freeAt : last.doneAt)) return
+  const tap = window.event
+  const tappedAt = tap?.timeStamp ?? performance.now()
+  const button = tap?.target instanceof Element ? tap.target.closest('button') : null
+  if (creating || tappedAt < (button === last.button ? last.freeAt : last.doneAt)) return
   creating = true
   const screen = location.hash
   try {
@@ -47,7 +49,7 @@ export async function buildOnce(selector: string, add: () => unknown) {
     creating = false
     // Докато се отвори новият екран, същият бутон още се вижда; при добавяне в същия екран няма какво да се чака.
     const doneAt = performance.now()
-    last = { selector, doneAt, freeAt: doneAt + (location.hash === screen ? 0 : 500) }
+    last = { button, doneAt, freeAt: doneAt + (location.hash === screen ? 0 : 500) }
   }
 }
 
