@@ -3,10 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
 import { formatMoney, formatQty } from '../domain/number'
 import { lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
-import { VAT_RATES, type PriceItem, type Quote, type QuoteLine, type Room } from '../domain/types'
+import { guessSurface, isEstimated, roomSurface, sumSurface } from '../domain/surface'
+import { SURFACES, VAT_RATES, type PriceItem, type Quote, type QuoteLine, type Room, type Surface } from '../domain/types'
 import { useT, type Key } from '../i18n'
 import { quotePdf } from '../pdf'
-import { Days, Decimal, FileActions, Loading, Text, UNIT_LABEL, UnitSelect, useRecord } from './common'
+import { Days, Decimal, FileActions, Loading, Text, UnitSelect, Field, useRecord, useUnit } from './common'
 
 const MISSING_LABEL: Record<MissingField, Key> = {
   companyName: 'companyName', companyTaxId: 'companyTaxId', companyAddress: 'companyAddress',
@@ -17,6 +18,7 @@ const MISSING_LABEL: Record<MissingField, Key> = {
 
 function Picker({ onPick, onClose }: { onPick: (p: PriceItem) => void; onClose: () => void }) {
   const t = useT()
+  const unit = useUnit()
   const [query, setQuery] = useState('')
   const items = useLiveQuery(() => db.prices.orderBy('code').toArray())
   const q = query.trim().toLowerCase()
@@ -32,7 +34,7 @@ function Picker({ onPick, onClose }: { onPick: (p: PriceItem) => void; onClose: 
             <button onClick={() => onPick(i)}>
               <strong>{i.nameBg}</strong>
               <span>{i.nameEs}</span>
-              <small>{formatMoney(i.material + i.labor)} / {UNIT_LABEL[i.unit]}</small>
+              <small>{formatMoney(i.material + i.labor)} / {unit(i.unit)}</small>
             </button>
           </li>
         ))}
@@ -42,12 +44,61 @@ function Picker({ onPick, onClose }: { onPick: (p: PriceItem) => void; onClose: 
   )
 }
 
+/** Избор на помещения; количеството става сборът им. */
+function RoomAreas({ line, rooms, onChange }: {
+  line: QuoteLine; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void
+}) {
+  const t = useT()
+  const unit = useUnit()
+  const surface = line.surface ?? guessSurface(line)
+  const usable = rooms.filter((r) => roomSurface(r, surface) !== null)
+  const picked = usable.filter((r) => line.roomIds?.includes(r.id)).map((r) => r.id)
+  if (!rooms.some((r) => r.area || r.perimeter)) return null
+  const sum = sumSurface(rooms, picked, surface)
+  const all = picked.length === usable.length
+  const pick = (roomIds: string[], next: Surface = surface) =>
+    onChange({ roomIds, surface: next, qty: roomIds.length ? sumSurface(rooms, roomIds, next) : null })
+  const estimated = usable.some((r) => picked.includes(r.id) && isEstimated(r, surface))
+  return (
+    <div className="room-areas">
+      <Field label={t('surface')}>
+        {(id) => (
+          <select id={id} value={surface} onChange={(e) => {
+            const next = e.target.value as Surface
+            if (picked.length) pick(picked, next)
+            else onChange({ surface: next })
+          }}>
+            {SURFACES.map((s) => <option key={s} value={s}>{t(`surface_${s}`)}</option>)}
+          </select>
+        )}
+      </Field>
+      <div className="chips" role="group" aria-label={t('fromRooms')}>
+        {usable.map((r) => {
+          const on = picked.includes(r.id)
+          return (
+            <button key={r.id} aria-pressed={on} onClick={() => pick(on ? picked.filter((x) => x !== r.id) : [...picked, r.id])}>
+              {on && '✓ '}{r.name || t(r.kind)} {isEstimated(r, surface) && '≈ '}{formatQty(roomSurface(r, surface)!)} {unit('m2')}
+            </button>
+          )
+        })}
+        {usable.length > 1 && <button onClick={() => pick(all ? [] : usable.map((r) => r.id))}>{t(all ? 'pickNone' : 'pickAll')}</button>}
+      </div>
+      {picked.length > 0 && (
+        <p className="room-sum">
+          <strong>{t('roomSum')}: {estimated && '≈ '}{formatQty(sum)} {unit('m2')}</strong>
+          {line.qty !== sum && <button onClick={() => onChange({ qty: sum })}>{t('useSum')}</button>}
+        </p>
+      )}
+      {surface !== 'floor' && <p className="muted">{t(estimated ? 'wallsEstimated' : 'openings')}</p>}
+    </div>
+  )
+}
+
 function LineCard({ line, rooms, onChange, onDelete }: {
   line: QuoteLine; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
 }) {
   const t = useT()
   const totals = lineTotals(line)
-  const areas = line.unit === 'm2' ? rooms.filter((r) => r.area) : []
   return (
     <div className="card">
       {line.nameBg && <p className="line-name">{line.nameBg}</p>}
@@ -58,13 +109,7 @@ function LineCard({ line, rooms, onChange, onDelete }: {
         <Decimal label={t('material')} value={line.material} onChange={(material) => onChange({ material })} />
         <Decimal label={t('labor')} value={line.labor} onChange={(labor) => onChange({ labor })} />
       </div>
-      {areas.length > 0 && (
-        <div className="chips" role="group" aria-label={t('fromRooms')}>
-          {areas.map((r) => (
-            <button key={r.id} onClick={() => onChange({ qty: r.area })}>{r.name || t(r.kind)} {formatQty(r.area!)} m²</button>
-          ))}
-        </div>
-      )}
+      {line.unit === 'm2' && <RoomAreas line={line} rooms={rooms} onChange={onChange} />}
       <div className="title-row">
         <button className="link danger" onClick={onDelete}>{t('delete')}</button>
         <strong>{t('lineTotal')}: {totals ? formatMoney(totals.total) : '—'}</strong>
@@ -107,6 +152,7 @@ function Totals({ quote, onVat }: { quote: Quote; onVat?: (r: Quote['vatRate']) 
 
 function ApprovedQuote({ quote, onReopen }: { quote: Quote; onReopen: () => void }) {
   const t = useT()
+  const unit = useUnit()
   const [file, setFile] = useState<File | null>()
   useEffect(() => {
     let live = true
@@ -125,7 +171,7 @@ function ApprovedQuote({ quote, onReopen }: { quote: Quote; onReopen: () => void
           {quote.lines.map((l) => (
             <li key={l.id} className="static">
               <strong>{l.nameEs}</strong>
-              <span>{formatQty(l.qty!)} {UNIT_LABEL[l.unit]}</span>
+              <span>{formatQty(l.qty!)} {unit(l.unit)}</span>
               <small>{formatMoney(lineTotals(l)!.total)}</small>
             </li>
           ))}

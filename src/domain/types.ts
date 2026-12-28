@@ -10,12 +10,18 @@ export const ROOM_KINDS = [
 ] as const
 export type RoomKind = (typeof ROOM_KINDS)[number]
 
+export const SURFACES = ['floor', 'walls', 'wallsCeiling'] as const
+export type Surface = (typeof SURFACES)[number]
+
 export interface Room {
   id: string
   kind: RoomKind
   name: string
   area: number | null
   notes: string
+  /** В стотни от метъра, по желание. */
+  perimeter?: number | null
+  height?: number | null
 }
 
 export interface Client {
@@ -122,6 +128,9 @@ export interface QuoteLine {
   qty: number | null
   material: number | null
   labor: number | null
+  /** Избраните помещения, от които е сметнато количеството. */
+  roomIds?: string[]
+  surface?: Surface
 }
 
 export interface Company {

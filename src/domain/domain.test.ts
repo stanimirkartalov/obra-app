@@ -115,11 +115,11 @@ describe('ценова листа CSV', () => {
 describe('резервно копие', () => {
   const data = (): BackupData => ({
     sites: [{ id: 's', client, address: 'C/ Ejemplo 2', notes: 'бележка', createdAt: 'x',
-      rooms: [{ id: 'r', kind: 'kitchen', name: '', area: 1250, notes: '' }] }],
+      rooms: [{ id: 'r', kind: 'kitchen', name: '', area: 1250, notes: '', perimeter: 1500, height: null }] }],
     photos: [1, 2].map((n) => ({ id: 'p' + n, siteId: 's', createdAt: 'x',
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
     prices: [{ id: 'i', ...samplePrices[0] }],
-    quotes: [quote(), { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    quotes: [{ ...quote(), lines: [{ ...line(100, 100, 100), roomIds: ['r'], surface: 'walls' }] }, { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
     workers: [{ id: 'w', name: 'Работник Пример', trade: 'плочки', phone: '' }],
     shifts: [{ id: 'sh', date: '2027-01-04', workerId: 'w', siteId: 's' }],
     protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',

@@ -1,11 +1,19 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { EntityTable, UpdateSpec } from 'dexie'
 import { parseHundredths, toInput } from '../domain/number'
 import { todayIso } from '../domain/quote'
 import { UNITS, type Unit } from '../domain/types'
-import { useT } from '../i18n'
+import { LangContext, useT, type Lang } from '../i18n'
 
-export const UNIT_LABEL: Record<Unit, string> = { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' }
+const UNIT_LABEL: Record<Lang, Record<Unit, string>> = {
+  bg: { m2: 'м²', ml: 'л.м', ud: 'бр.', h: 'час', pa: 'общо' },
+  es: { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' },
+}
+/** Мерките в екраните следват езика; в PDF винаги са испански (src/pdf.ts). */
+export function useUnit() {
+  const lang = useContext(LangContext)
+  return (unit: Unit) => UNIT_LABEL[lang][unit]
+}
 
 /**
  * Зарежда запис веднъж и записва всяка промяна веднага.
@@ -118,11 +126,12 @@ export function Days({ label, value, onChange }: {
 
 export function UnitSelect({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
   const t = useT()
+  const unit = useUnit()
   return (
     <Field label={t('unit')}>
       {(id) => (
         <select id={id} value={value} onChange={(e) => onChange(e.target.value as Unit)}>
-          {UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
+          {UNITS.map((u) => <option key={u} value={u}>{unit(u)}</option>)}
         </select>
       )}
     </Field>
