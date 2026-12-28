@@ -8,6 +8,7 @@ import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
 import { ProtocolScreen, RecordingBar } from './ui/Visit'
+import { WeekScreen } from './ui/Week'
 import { TeamScreen } from './ui/Team'
 import { SiteList, SiteScreen } from './ui/Sites'
 import './style.css'
@@ -26,6 +27,7 @@ function Screen({ route, id }: { route: string; id: string }) {
   if (route === 'quote') return <QuoteScreen key={id} id={id} />
   if (route === 'protocol') return <ProtocolScreen key={id} id={id} />
   if (route === 'team') return <TeamScreen />
+  if (route === 'week') return <WeekScreen />
   if (route === 'prices') return <PricesScreen />
   if (route === 'settings') return <SettingsScreen />
   return <SiteList />
@@ -53,8 +55,8 @@ function Shell() {
   }, [])
 
   const nav: [string, Key, boolean][] = [
-    ['#/', 'sites', !['team', 'prices', 'settings'].includes(route)],
-    ['#/team', 'team', route === 'team'],
+    ['#/', 'sites', !['team', 'week', 'prices', 'settings'].includes(route)],
+    ['#/team', 'team', ['team', 'week'].includes(route)],
     ['#/prices', 'prices', route === 'prices'],
     ['#/settings', 'settings', route === 'settings'],
   ]

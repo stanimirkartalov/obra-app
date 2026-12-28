@@ -47,6 +47,14 @@ export interface Worker {
   phone: string
 }
 
+/** Работник на обект в даден ден. id се съставя от трите полета, за да няма повторения. */
+export interface Shift {
+  id: string
+  date: string
+  workerId: string
+  siteId: string
+}
+
 export interface Photo {
   id: string
   siteId: string

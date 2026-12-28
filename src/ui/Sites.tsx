@@ -9,18 +9,7 @@ import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { Recordings } from './Visit'
-import { Decimal, Field, FileButton, Loading, Text, useRecord } from './common'
-
-/** Днешната дата; обновява се, когато приложението се отвори отново на другия ден. */
-function useToday() {
-  const [today, setToday] = useState(todayIso())
-  useEffect(() => {
-    const refresh = () => setToday(todayIso())
-    document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
-  }, [])
-  return today
-}
+import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday } from './common'
 
 const siteStart = (site: Site) => site.startDate || todayIso(new Date(site.createdAt))
 
@@ -45,18 +34,21 @@ const isPriority = (site: Site) => !!site.priority && !site.done
 export function SiteList() {
   const t = useT()
   const statusOf = useDeadline()
+  const today = useToday()
   const rows = useLiveQuery(async () => {
+    const shifts = await db.shifts.where('date').equals(today).toArray()
     const workers = await db.workers.orderBy('name').toArray()
     const sites = await db.sites.orderBy('createdAt').reverse().toArray()
     // Приоритетните са най-отгоре; завършените вече не са спешни.
     sites.sort((a, b) => Number(isPriority(b)) - Number(isPriority(a)))
     return Promise.all(sites.map(async (site) => ({
       site,
+      todayTeam: workers.filter((w) => shifts.some((x) => x.siteId === site.id && x.workerId === w.id)).map((w) => w.name).join(', '),
       team: workers.filter((w) => site.workerIds?.includes(w.id)).map((w) => w.name).join(', '),
       photos: await db.photos.where('siteId').equals(site.id).count(),
       quotes: await db.quotes.where('siteId').equals(site.id).count(),
     })))
-  })
+  }, [today])
   return (
     <>
       <div className="title-row">
@@ -67,7 +59,7 @@ export function SiteList() {
       </div>
       {rows?.length === 0 && <p className="empty">{t('noSites')}</p>}
       <ul className="list sites">
-        {rows?.map(({ site, team, photos, quotes }) => {
+        {rows?.map(({ site, team, todayTeam, photos, quotes }) => {
           const status = statusOf(site)
           return (
           <li key={site.id} className={status ? `due-${status.level}` : ''}>
@@ -76,6 +68,7 @@ export function SiteList() {
               {isPriority(site) && <small className="priority">{t('priority')}</small>}
               <span>{site.address || t('noAddress')}</span>
               {status && <span className="due">{status.text}</span>}
+              {todayTeam && <strong>{t('todayTeam')}: {todayTeam}</strong>}
               {team && <span>{t('team')}: {team}</span>}
               <small>
                 {formatDate(todayIso(new Date(site.createdAt)))} · {site.rooms.length} {t('roomsN')} · {photos} {t('photosN')} · {quotes} {t('quotesN')}
