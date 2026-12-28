@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
+import { materialsReady } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
 import { lineName, lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
 import { guessSurface, isEstimated, roomSurface, sumSurface } from '../domain/surface'
@@ -9,6 +10,7 @@ import { useT, type Key } from '../i18n'
 import { AiError, getAi, type AiErrorCode } from '../ai'
 import { catalanName } from '../domain/samplePrices'
 import { LineDictation } from './Dictation'
+import { Materials } from './Materials'
 import { AiErrorNote } from './Visit'
 import { quotePdf } from '../pdf'
 import { Days, Decimal, FileActions, Loading, Text, UnitSelect, Field, useRecord, useUnit } from './common'
@@ -16,7 +18,7 @@ import { Days, Decimal, FileActions, Loading, Text, UnitSelect, Field, useRecord
 const MISSING_LABEL: Record<MissingField, Key> = {
   companyName: 'companyName', companyTaxId: 'companyTaxId', companyAddress: 'companyAddress',
   signature: 'signature', clientName: 'clientName', address: 'siteAddress', description: 'description',
-  lines: 'linesMissing', incompleteLines: 'incompleteLines', date: 'date', validDays: 'validDays',
+  lines: 'linesMissing', incompleteLines: 'incompleteLines', materials: 'materialsMissing', date: 'date', validDays: 'validDays',
   startDate: 'startDate', durationDays: 'durationDays',
 }
 
@@ -98,8 +100,8 @@ function RoomAreas({ line, rooms, onChange }: {
   )
 }
 
-function LineCard({ line, lang, rooms, onChange, onDelete }: {
-  line: QuoteLine; lang: MessageLang; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
+function LineCard({ line, lang, detailed, rooms, onChange, onDelete }: {
+  line: QuoteLine; lang: MessageLang; detailed: boolean; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
 }) {
   const t = useT()
   const totals = lineTotals(line)
@@ -116,6 +118,7 @@ function LineCard({ line, lang, rooms, onChange, onDelete }: {
         <Decimal label={t('labor')} value={line.labor} onChange={(labor) => onChange({ labor })} />
       </div>
       {line.unit === 'm2' && <RoomAreas line={line} rooms={rooms} onChange={onChange} />}
+      {detailed && <Materials line={line} lang={lang} onChange={onChange} />}
       <div className="title-row">
         <button className="link danger" onClick={onDelete}>{t('delete')}</button>
         <strong>{t('lineTotal')}: {totals ? formatMoney(totals.total) : '—'}</strong>
@@ -132,7 +135,8 @@ function LanguagePicker({ quote, update }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<AiErrorCode | null>(null)
   // Превеждат се само празните каталонски полета; написаното от майстора не се пипа.
-  const lines = quote.lines.filter((l) => l.nameEs.trim() && !l.nameCa?.trim())
+  const empty = (x: { nameEs: string; nameCa?: string }) => !!x.nameEs.trim() && !x.nameCa?.trim()
+  const lines = [...quote.lines, ...(quote.detailed ? quote.lines.flatMap((l) => l.materials ?? []) : [])].filter(empty)
   const description = quote.description.trim() && !quote.descriptionCa?.trim() ? quote.description.trim() : ''
   // Ако междувременно офертата е затворена или одобрена, преводът се отказва.
   const open = useRef(true)
@@ -149,7 +153,11 @@ function LanguagePicker({ quote, update }: {
       const names = new Map(lines.map((l, i) => [l.id, done[i]]))
       if (!open.current) return
       update((now) => ({
-        lines: now.lines.map((l) => (names.has(l.id) && !l.nameCa?.trim() ? { ...l, nameCa: names.get(l.id) } : l)),
+        lines: now.lines.map((l) => {
+          const fill = <T extends { id: string; nameEs: string; nameCa?: string }>(x: T): T =>
+            names.has(x.id) && empty(x) ? { ...x, nameCa: names.get(x.id) } : x
+          return { ...fill(l), ...(l.materials ? { materials: l.materials.map(fill) } : {}) }
+        }),
         ...(description && !now.descriptionCa?.trim() ? { descriptionCa: done.at(-1) } : {}),
       }))
     } catch (e) {
@@ -209,23 +217,40 @@ function Totals({ quote, onVat }: { quote: Quote; onVat?: (r: Quote['vatRate']) 
         <dt className="grand">{t('total')}</dt><dd className="grand">{formatMoney(totals.total)}</dd>
       </dl>
       {totals.overMaterialLimit && <p className="note warn" role="status">{t('over40')}</p>}
-      <p className="muted">{t('onlyYou')}</p>
+      <p className="muted">{t(quote.detailed ? 'clientSees' : 'onlyYou')}</p>
     </section>
   )
 }
 
-function ApprovedQuote({ quote, onReopen }: { quote: Quote; onReopen: () => void }) {
+function DetailedCheck({ quote, onChange }: { quote: Quote; onChange: (detailed: boolean) => void }) {
+  const t = useT()
+  // Одобрена оферта не може да мине в подробна с недовършен списък.
+  const blocked = !!quote.approved && !quote.detailed && !materialsReady(quote)
+  return (
+    <label className="check">
+      <input type="checkbox" disabled={blocked} checked={!!quote.detailed} onChange={(e) => onChange(e.target.checked)} />
+      <span>{t('detailed')}<small className="muted">{t(blocked ? 'materialsMissing' : quote.approved ? 'detailedApproved' : 'detailedHint')}</small></span>
+    </label>
+  )
+}
+
+function ApprovedQuote({ quote, onReopen, onDetailed }: {
+  quote: Quote; onReopen: () => void; onDetailed: (detailed: boolean) => void
+}) {
   const t = useT()
   const unit = useUnit()
   const [file, setFile] = useState<File | null>()
   useEffect(() => {
     let live = true
+    // Старият файл се маха веднага, за да не се прати по погрешка другият вид оферта.
+    setFile(undefined)
     quotePdf(quote).then((f) => live && setFile(f), (e) => { console.error(e); if (live) setFile(null) })
     return () => { live = false }
   }, [quote])
   return (
     <>
       <p className="note">{t('approvedInfo')}</p>
+      <DetailedCheck quote={quote} onChange={onDetailed} />
       {file === undefined && <p className="muted">{t('preparing')}</p>}
       {file === null && <p className="error" role="alert">{t('pdfError')}</p>}
       {file && <FileActions file={file} label={t('download')} />}
@@ -279,7 +304,7 @@ export function QuoteScreen({ id }: { id: string }) {
         <span className={`badge ${quote.approved ? 'ok' : ''}`}>{quote.approved ? t('approved') : t('draft')}</span>
       </div>
       {quote.approved ? (
-        <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} />
+        <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} onDetailed={(detailed) => update({ detailed })} />
       ) : (
         <>
           <LanguagePicker quote={quote} update={update} />
@@ -296,8 +321,9 @@ export function QuoteScreen({ id }: { id: string }) {
           </section>
           <section>
             <h2>{t('lines')}</h2>
+            <DetailedCheck quote={quote} onChange={(detailed) => update({ detailed })} />
             {quote.lines.map((line) => (
-              <LineCard key={line.id} line={line} lang={lang} rooms={site.rooms}
+              <LineCard key={line.id} line={line} lang={lang} detailed={!!quote.detailed} rooms={site.rooms}
                 onChange={(p) => update({ lines: quote.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) })}
                 onDelete={() => confirm(t('confirmDelete')) && update({ lines: quote.lines.filter((l) => l.id !== line.id) })} />
             ))}

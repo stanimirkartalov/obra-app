@@ -1,3 +1,4 @@
+import { materialsReady } from './materials'
 import type { Client, Company, MessageLang, Quote, QuoteLine, VatRate } from './types'
 
 export const MATERIAL_LIMIT_PERCENT = 40
@@ -87,7 +88,7 @@ export const quoteDescription = (quote: Quote) =>
 
 export type MissingField =
   | 'companyName' | 'companyTaxId' | 'companyAddress' | 'signature'
-  | 'clientName' | 'address' | 'description' | 'lines' | 'incompleteLines'
+  | 'clientName' | 'address' | 'description' | 'lines' | 'incompleteLines' | 'materials'
   | 'date' | 'validDays' | 'startDate' | 'durationDays'
 
 /** Какво липсва, преди офертата да може да се одобри. */
@@ -105,6 +106,7 @@ export function missingFields(
   need(quoteDescription(quote).trim(), 'description')
   need(quote.lines.length, 'lines')
   need(quote.lines.every((l) => lineName(l, quote.lang ?? 'es').trim() && l.qty && lineTotals(l)), 'incompleteLines')
+  need(!quote.detailed || materialsReady(quote), 'materials')
   need(quote.date, 'date')
   need(quote.validDays, 'validDays')
   need(quote.startDate, 'startDate')

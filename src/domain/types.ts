@@ -120,6 +120,25 @@ export interface PriceItem {
   labor: number
 }
 
+export const MATERIAL_UNITS = ['pack', 'bucket', 'sack', 'roll', 'ud', 'l', 'kg', 'm2', 'ml'] as const
+/** Опаковки, за които има смисъл да се пише колко съдържат. */
+export const PACKS: readonly string[] = ['pack', 'bucket', 'sack', 'roll']
+export const SIZE_UNITS = ['m2', 'l', 'kg', 'ml', 'ud'] as const
+
+/** Вложен материал. Само за подробната оферта; не променя сумите. */
+export interface Material {
+  id: string
+  nameBg: string
+  nameEs: string
+  nameCa?: string
+  unit: (typeof MATERIAL_UNITS)[number]
+  qty: number | null
+  price: number | null
+  /** Съдържание на една опаковка, например 2,22 m². */
+  size: number | null
+  sizeUnit: (typeof SIZE_UNITS)[number]
+}
+
 /** null означава непопълнено или невалидно поле; такъв ред спира одобряването. */
 export interface QuoteLine {
   id: string
@@ -133,6 +152,7 @@ export interface QuoteLine {
   /** Избраните помещения, от които е сметнато количеството. */
   roomIds?: string[]
   surface?: Surface
+  materials?: Material[]
 }
 
 export interface Company {
@@ -159,6 +179,8 @@ export interface Quote {
   descriptionCa?: string
   /** Езикът на документа; липсва в стари оферти, които са на испански. */
   lang?: MessageLang
+  /** PDF показва материали и труд за всяка дейност. Сумите са същите, затова може да се сменя и след одобряване. */
+  detailed?: boolean
   vatRate: VatRate
   lines: QuoteLine[]
   createdAt: string

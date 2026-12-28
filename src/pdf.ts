@@ -1,6 +1,7 @@
 import { formatMoney, formatQty } from './domain/number'
 import { addDays, formatDate, lineName, lineTotals, quoteDescription, quoteTotals } from './domain/quote'
-import type { Quote, Unit } from './domain/types'
+import { lineMaterials, materialCost, materialName } from './domain/materials'
+import { PACKS, type Quote, type QuoteLine, type Unit } from './domain/types'
 
 const day = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -9,7 +10,7 @@ const TEXT = {
     units: { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' } satisfies Record<Unit, string>,
     file: 'Presupuesto', title: 'PRESUPUESTO', number: 'N.º', date: 'Fecha', validUntil: 'Válido hasta', company: 'EMPRESA', client: 'CLIENTE',
     address: 'Dirección de la obra', description: 'Descripción de los trabajos', detail: 'Detalle',
-    columns: ['Concepto', 'Cantidad', 'Ud.', 'Precio', 'Importe'], base: 'Base imponible', total: 'TOTAL (IVA incluido)',
+    columns: ['Concepto', 'Cantidad', 'Ud.', 'Precio', 'Importe'], mu: { pack: 'paq.', bucket: 'bote', sack: 'saco', roll: 'rollo', ud: 'ud', l: 'l', kg: 'kg', m2: 'm²', ml: 'ml' }, otherMaterials: 'Otros materiales y consumibles', materials: 'Materiales', labor: 'Mano de obra', detailedFile: 'detallado', base: 'Base imponible', total: 'TOTAL (IVA incluido)',
     terms: 'Plazos', start: 'Fecha aproximada de inicio',
     duration: (n: number) => `Duración aproximada: ${day(n, 'día laborable', 'días laborables')}`,
     validity: (n: number) => `Validez del presupuesto: ${day(n, 'día', 'días')} desde la fecha de emisión`,
@@ -20,7 +21,7 @@ const TEXT = {
     units: { m2: 'm²', ml: 'ml', ud: 'u.', h: 'h', pa: 'p.a.' } satisfies Record<Unit, string>,
     file: 'Pressupost', title: 'PRESSUPOST', number: 'Núm.', date: 'Data', validUntil: 'Vàlid fins al', company: 'EMPRESA', client: 'CLIENT',
     address: "Adreça de l'obra", description: 'Descripció dels treballs', detail: 'Detall',
-    columns: ['Concepte', 'Quantitat', 'U.', 'Preu', 'Import'], base: 'Base imposable', total: 'TOTAL (IVA inclòs)',
+    columns: ['Concepte', 'Quantitat', 'U.', 'Preu', 'Import'], mu: { pack: 'paq.', bucket: 'pot', sack: 'sac', roll: 'rotlle', ud: 'u.', l: 'l', kg: 'kg', m2: 'm²', ml: 'ml' }, otherMaterials: 'Altres materials i consumibles', materials: 'Materials', labor: "Mà d'obra", detailedFile: 'detallat', base: 'Base imposable', total: 'TOTAL (IVA inclòs)',
     terms: 'Terminis', start: "Data aproximada d'inici",
     duration: (n: number) => `Durada aproximada: ${day(n, 'dia laborable', 'dies laborables')}`,
     validity: (n: number) => `Validesa del pressupost: ${day(n, 'dia', 'dies')} des de la data d'emissió`,
@@ -51,6 +52,41 @@ export function quoteDocument(quote: Quote) {
   const right = (text: string, extra = {}) => ({ text, alignment: 'right', noWrap: true, ...extra })
   const th = (text: string, alignment = 'left') => ({ text, alignment, bold: true, color: '#fff', fontSize: 9 })
   const box = { canvas: [{ type: 'rect', x: 0, y: 0, w: 9, h: 9, lineWidth: 1 }], width: 14 }
+
+  const part = (name: string, price: number, total: number) => price === 0 ? [] : [[
+    { text: name, margin: [12, 0, 0, 0], color: MUTED, fontSize: 8.5 }, '', '',
+    right(formatMoney(price), { color: MUTED, fontSize: 8.5 }), right(formatMoney(total), { color: MUTED, fontSize: 8.5 }),
+  ]]
+  // Вложените материали и остатъкът се събират точно до сумата за материал на реда.
+  const materialRows = (l: QuoteLine) => {
+    if (!l.materials?.length) return []
+    const small = { color: MUTED, fontSize: 8 }
+    const { rest } = lineMaterials(l)
+    return [
+      ...l.materials.map((m) => [
+        { text: `– ${materialName(m, lang)}${m.size && PACKS.includes(m.unit) ? ` (${formatQty(m.size)} ${tx.mu[m.sizeUnit]}/${tx.mu[m.unit]})` : ''}`, margin: [24, 0, 0, 0], ...small },
+        right(formatQty(m.qty!), small), { text: tx.mu[m.unit], ...small },
+        right(formatMoney(m.price!), small), right(formatMoney(materialCost(m)!), small),
+      ]),
+      ...(rest > 0 ? [[{ text: `– ${tx.otherMaterials}`, margin: [24, 0, 0, 0], ...small }, '', '', '', right(formatMoney(rest), small)]] : []),
+    ]
+  }
+  const lineRows = quote.lines.map((l) => {
+    const t = lineTotals(l)!
+    return [
+      [lineName(l, lang), right(formatQty(l.qty!)), tx.units[l.unit], right(formatMoney(t.unitPrice)), right(formatMoney(t.total))],
+      ...(quote.detailed ? [...part(tx.materials, l.material!, t.material), ...materialRows(l), ...part(tx.labor, l.labor!, t.labor)] : []),
+    ]
+  })
+  // Черта има само след цяла дейност, не между нея и разбивката ѝ.
+  const lineEnds = new Set<number>()
+  lineRows.reduce((row, rows) => { lineEnds.add(row + rows.length); return row + rows.length }, 1)
+  const totalRows = [
+    ...(quote.detailed ? [[tx.materials, right(formatMoney(totals.material))], [tx.labor, right(formatMoney(totals.labor))]] : []),
+    [tx.base, right(formatMoney(totals.base))],
+    [`IVA ${quote.vatRate} %`, right(formatMoney(totals.vat))],
+    [{ text: tx.total, bold: true }, right(formatMoney(totals.total), { bold: true, fontSize: 12 })],
+  ]
 
   return {
     pageSize: 'A4',
@@ -115,18 +151,12 @@ export function quoteDocument(quote: Quote) {
           widths: ['*', 'auto', 'auto', 'auto', 'auto'],
           body: [
             tx.columns.map((c, i) => th(c, i === 0 || i === 2 ? 'left' : 'right')),
-            ...quote.lines.map((l) => {
-              const t = lineTotals(l)!
-              return [
-                lineName(l, lang), right(formatQty(l.qty!)), tx.units[l.unit],
-                right(formatMoney(t.unitPrice)), right(formatMoney(t.total)),
-              ]
-            }),
+            ...lineRows.flat(),
           ],
         },
         layout: {
           fillColor: (row: number) => (row === 0 ? ACCENT : null),
-          hLineWidth: (i: number) => (i < 2 ? 0 : 0.5),
+          hLineWidth: (i: number) => (lineEnds.has(i) ? 0.5 : 0),
           vLineWidth: () => 0,
           hLineColor: () => '#cfd5d2',
           paddingTop: () => 5,
@@ -142,14 +172,10 @@ export function quoteDocument(quote: Quote) {
             width: 220,
             table: {
               widths: ['*', 'auto'],
-              body: [
-                [tx.base, right(formatMoney(totals.base))],
-                [`IVA ${quote.vatRate} %`, right(formatMoney(totals.vat))],
-                [{ text: tx.total, bold: true }, right(formatMoney(totals.total), { bold: true, fontSize: 12 })],
-              ],
+              body: totalRows,
             },
             layout: {
-              hLineWidth: (i: number) => (i === 2 ? 1 : 0),
+              hLineWidth: (i: number) => (i === totalRows.length - 1 ? 1 : 0),
               vLineWidth: () => 0,
               hLineColor: () => ORANGE,
               paddingTop: () => 4,
@@ -203,5 +229,6 @@ export async function quotePdf(quote: Quote): Promise<File> {
   ])
   pdfMake.addVirtualFileSystem(vfs)
   const blob = await pdfMake.createPdf(quoteDocument(quote)).getBlob()
-  return new File([blob], `${TEXT[quote.lang ?? 'es'].file}-${quote.number}.pdf`, { type: 'application/pdf' })
+  const tx = TEXT[quote.lang ?? 'es']
+  return new File([blob], `${tx.file}-${quote.number}${quote.detailed ? `-${tx.detailedFile}` : ''}.pdf`, { type: 'application/pdf' })
 }
