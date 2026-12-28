@@ -60,6 +60,18 @@ it('чете помещения от диктовка', async () => {
     await fails(ai.readRooms('x'), 'service')
   }
 })
+it('чете дейности за ценоразписа, без да праща записаните цени', async () => {
+  const p = { known: null, nameBg: 'Врата', nameEs: 'Puerta', nameCa: 'Porta', category: 'Врати', unit: 'ud', labor: 80, material: 150, total: null }
+  reply(output({ items: [p] }))
+  const known = { id: 'p', code: 'ТАЕН', category: 'Боядисване', nameBg: 'Боя', nameEs: 'Pintura', unit: 'm2' as const, material: 777, labor: 888 }
+  expect(await ai.readPrices('врата', [known])).toEqual([p])
+  expect(JSON.parse(JSON.parse(sent()[1].body as string).input)).toEqual(
+    { known: [{ n: 0, bg: 'Боя', es: 'Pintura', unit: 'm2' }], categories: ['Боядисване'], transcript: 'врата' })
+  for (const bad of [{ ...p, unit: 'x' }, { ...p, labor: '80' }, { ...p, category: null }]) {
+    reply(output({ items: [bad] }))
+    await fails(ai.readPrices('x', []), 'service')
+  }
+})
 it('чете материали, без да праща запомнените цени', async () => {
   const m = { known: 0, nameBg: 'Боя', nameEs: 'Pintura', nameCa: 'Pintura', unit: 'bucket', quantity: 2, price: 45, total: null, size: 15, sizeUnit: 'l' }
   reply(output({ materials: [m] }))

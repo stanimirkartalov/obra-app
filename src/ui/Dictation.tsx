@@ -5,6 +5,7 @@ import { lineFromDictation } from '../domain/dictation'
 import { materialFromDictation } from '../domain/materialDictation'
 import { knownMaterials, materialCost } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
+import { isReady, priceFromDictation, type PriceChange } from '../domain/priceDictation'
 import { roomsFromDictation, type RoomChange } from '../domain/roomDictation'
 import { DEFAULT_HEIGHT, isEstimated } from '../domain/surface'
 import { PACKS, type Material, type QuoteLine, type Room } from '../domain/types'
@@ -232,5 +233,34 @@ export function MaterialDictation({ onAdd }: { onAdd: (materials: Material[]) =>
           </>
         )
       }} />
+  )
+}
+
+export function PriceDictation({ onAdd }: { onAdd: (changes: PriceChange[]) => void }) {
+  const t = useT()
+  const unit = useUnit()
+  const split = (p: PriceChange['item']) => (
+    <>
+      {p.labor !== null && <>{t('laborShort')} {formatMoney(p.labor)}</>}
+      {p.labor !== null && p.material !== null && ' + '}
+      {p.material !== null && <>{t('materials')} {formatMoney(p.material)}</>}
+      {p.labor !== null && p.material !== null && <> = {formatMoney(p.labor + p.material)}</>}
+    </>
+  )
+  return (
+    <Dictation<PriceChange> label={t('dictatePrices')} hint={t('dictatePricesHint')} example={t('dictatePricesExample')}
+      nothing={t('dictateNothing')} addLabel={t('dictatePricesAdd')} onAdd={onAdd}
+      read={async (said, ai) => {
+        const prices = await db.prices.orderBy('code').toArray()
+        return (await ai.readPrices(said, prices)).map((p) => priceFromDictation(p, prices, newId()))
+      }}
+      show={(c) => (
+        <>
+          <strong>{c.item.nameBg}</strong>{!c.unitMissing && <> / {unit(c.item.unit)}</>}
+          <small>{split(c.item)}</small>
+          {c.old && <small>{t('priceBefore')}: {split(c.old)} / {unit(c.old.unit)}</small>}
+          {!isReady(c) && <small className="error">{t('priceIncomplete')}</small>}
+        </>
+      )} />
   )
 }
