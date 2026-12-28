@@ -1,4 +1,4 @@
-import type { Client, Company, Quote, QuoteLine, VatRate } from './types'
+import type { Client, Company, MessageLang, Quote, QuoteLine, VatRate } from './types'
 
 export const MATERIAL_LIMIT_PERCENT = 40
 
@@ -79,6 +79,12 @@ export function todayIso(now = new Date()): string {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 }
 
+export const lineName = (line: Pick<QuoteLine, 'nameEs' | 'nameCa'>, lang: MessageLang) =>
+  lang === 'ca' ? (line.nameCa ?? '') : line.nameEs
+
+export const quoteDescription = (quote: Quote) =>
+  quote.lang === 'ca' ? (quote.descriptionCa ?? '') : quote.description
+
 export type MissingField =
   | 'companyName' | 'companyTaxId' | 'companyAddress' | 'signature'
   | 'clientName' | 'address' | 'description' | 'lines' | 'incompleteLines'
@@ -96,9 +102,9 @@ export function missingFields(
   need(company.signature, 'signature')
   need(client.name.trim(), 'clientName')
   need(address.trim(), 'address')
-  need(quote.description.trim(), 'description')
+  need(quoteDescription(quote).trim(), 'description')
   need(quote.lines.length, 'lines')
-  need(quote.lines.every((l) => l.nameEs.trim() && l.qty && lineTotals(l)), 'incompleteLines')
+  need(quote.lines.every((l) => lineName(l, quote.lang ?? 'es').trim() && l.qty && lineTotals(l)), 'incompleteLines')
   need(quote.date, 'date')
   need(quote.validDays, 'validDays')
   need(quote.startDate, 'startDate')

@@ -1,8 +1,33 @@
 import { formatMoney, formatQty } from './domain/number'
-import { addDays, formatDate, lineTotals, quoteTotals } from './domain/quote'
+import { addDays, formatDate, lineName, lineTotals, quoteDescription, quoteTotals } from './domain/quote'
 import type { Quote, Unit } from './domain/types'
 
-const UNIT_ES: Record<Unit, string> = { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' }
+const day = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const TEXT = {
+  es: {
+    units: { m2: 'm²', ml: 'ml', ud: 'ud', h: 'h', pa: 'p.a.' } satisfies Record<Unit, string>,
+    file: 'Presupuesto', title: 'PRESUPUESTO', number: 'N.º', date: 'Fecha', validUntil: 'Válido hasta', company: 'EMPRESA', client: 'CLIENTE',
+    address: 'Dirección de la obra', description: 'Descripción de los trabajos', detail: 'Detalle',
+    columns: ['Concepto', 'Cantidad', 'Ud.', 'Precio', 'Importe'], base: 'Base imponible', total: 'TOTAL (IVA incluido)',
+    terms: 'Plazos', start: 'Fecha aproximada de inicio',
+    duration: (n: number) => `Duración aproximada: ${day(n, 'día laborable', 'días laborables')}`,
+    validity: (n: number) => `Validez del presupuesto: ${day(n, 'día', 'días')} desde la fecha de emisión`,
+    forCompany: 'Por la empresa', answer: 'Respuesta del cliente', accept: 'Acepto el presupuesto', reject: 'Rechazo el presupuesto',
+    clientSignature: 'Firma del cliente', page: 'Página',
+  },
+  ca: {
+    units: { m2: 'm²', ml: 'ml', ud: 'u.', h: 'h', pa: 'p.a.' } satisfies Record<Unit, string>,
+    file: 'Pressupost', title: 'PRESSUPOST', number: 'Núm.', date: 'Data', validUntil: 'Vàlid fins al', company: 'EMPRESA', client: 'CLIENT',
+    address: "Adreça de l'obra", description: 'Descripció dels treballs', detail: 'Detall',
+    columns: ['Concepte', 'Quantitat', 'U.', 'Preu', 'Import'], base: 'Base imposable', total: 'TOTAL (IVA inclòs)',
+    terms: 'Terminis', start: "Data aproximada d'inici",
+    duration: (n: number) => `Durada aproximada: ${day(n, 'dia laborable', 'dies laborables')}`,
+    validity: (n: number) => `Validesa del pressupost: ${day(n, 'dia', 'dies')} des de la data d'emissió`,
+    forCompany: "Per l'empresa", answer: 'Resposta del client', accept: 'Accepto el pressupost', reject: 'Rebutjo el pressupost',
+    clientSignature: 'Signatura del client', page: 'Pàgina',
+  },
+}
 const ACCENT = '#2c3e50'
 const ORANGE = '#e67e22'
 const TOP = 26
@@ -13,6 +38,8 @@ const MUTED = '#5c6662'
 export function quoteDocument(quote: Quote) {
   if (!quote.approved) throw new Error('Quote is not approved')
   const { company, client, address } = quote.approved
+  const lang = quote.lang ?? 'es'
+  const tx = TEXT[lang]
   const totals = quoteTotals(quote.lines, quote.vatRate)
   const heading = (text: string) => ({ text, color: ACCENT, bold: true, fontSize: 11, margin: [0, 16, 0, 5] })
   const party = (title: string, lines: string[]) => ({
@@ -34,12 +61,12 @@ export function quoteDocument(quote: Quote) {
         { type: 'rect', x: 0, y: TOP * 2 + HEADER, w: 595.28, h: 4, color: ORANGE },
       ],
     },
-    info: { title: `Presupuesto ${quote.number}`, author: company.name },
+    info: { title: `${tx.file} ${quote.number}`, author: company.name },
     defaultStyle: { fontSize: 9.5, lineHeight: 1.15 },
     footer: (page: number, pages: number) => ({
       columns: [
-        { text: `Presupuesto ${quote.number}` },
-        { text: `Página ${page} de ${pages}`, alignment: 'right' },
+        { text: `${tx.file} ${quote.number}` },
+        { text: `${tx.page} ${page} de ${pages}`, alignment: 'right' },
       ],
       margin: [42, 14, 42, 0], fontSize: 8, color: MUTED,
     }),
@@ -56,10 +83,10 @@ export function quoteDocument(quote: Quote) {
             {
               color: '#fff', alignment: 'right',
               stack: [
-                { text: 'PRESUPUESTO', fontSize: 17, bold: true },
-                { text: `N.º ${quote.number}`, bold: true },
-                `Fecha: ${formatDate(quote.date)}`,
-                `Válido hasta: ${formatDate(addDays(quote.date, quote.validDays!))}`,
+                { text: tx.title, fontSize: 17, bold: true },
+                { text: `${tx.number} ${quote.number}`, bold: true },
+                `${tx.date}: ${formatDate(quote.date)}`,
+                `${tx.validUntil}: ${formatDate(addDays(quote.date, quote.validDays!))}`,
               ],
             },
           ]],
@@ -72,26 +99,26 @@ export function quoteDocument(quote: Quote) {
       {
         margin: [0, TOP + 22, 0, 0], columnGap: 24,
         columns: [
-          party('EMPRESA', [company.name, `NIF: ${company.taxId}`, company.address, company.phone, company.email]),
-          party('CLIENTE', [client.name, client.taxId && `NIF/NIE: ${client.taxId}`, client.phone, client.email]),
+          party(tx.company, [company.name, `NIF: ${company.taxId}`, company.address, company.phone, company.email]),
+          party(tx.client, [client.name, client.taxId && `NIF/NIE: ${client.taxId}`, client.phone, client.email]),
         ],
       },
-      heading('Dirección de la obra'),
+      heading(tx.address),
       { text: address },
-      heading('Descripción de los trabajos'),
-      { text: quote.description },
-      heading('Detalle'),
+      heading(tx.description),
+      { text: quoteDescription(quote) },
+      heading(tx.detail),
       {
         table: {
           headerRows: 1,
           dontBreakRows: true,
           widths: ['*', 'auto', 'auto', 'auto', 'auto'],
           body: [
-            [th('Concepto'), th('Cantidad', 'right'), th('Ud.'), th('Precio', 'right'), th('Importe', 'right')],
+            tx.columns.map((c, i) => th(c, i === 0 || i === 2 ? 'left' : 'right')),
             ...quote.lines.map((l) => {
               const t = lineTotals(l)!
               return [
-                l.nameEs, right(formatQty(l.qty!)), UNIT_ES[l.unit],
+                lineName(l, lang), right(formatQty(l.qty!)), tx.units[l.unit],
                 right(formatMoney(t.unitPrice)), right(formatMoney(t.total)),
               ]
             }),
@@ -116,9 +143,9 @@ export function quoteDocument(quote: Quote) {
             table: {
               widths: ['*', 'auto'],
               body: [
-                ['Base imponible', right(formatMoney(totals.base))],
+                [tx.base, right(formatMoney(totals.base))],
                 [`IVA ${quote.vatRate} %`, right(formatMoney(totals.vat))],
-                [{ text: 'TOTAL (IVA incluido)', bold: true }, right(formatMoney(totals.total), { bold: true, fontSize: 12 })],
+                [{ text: tx.total, bold: true }, right(formatMoney(totals.total), { bold: true, fontSize: 12 })],
               ],
             },
             layout: {
@@ -134,10 +161,10 @@ export function quoteDocument(quote: Quote) {
       {
         unbreakable: true,
         stack: [
-          heading('Plazos'),
-          `Fecha aproximada de inicio: ${formatDate(quote.startDate)}`,
-          `Duración aproximada: ${quote.durationDays} ${quote.durationDays === 1 ? 'día laborable' : 'días laborables'}`,
-          `Validez del presupuesto: ${quote.validDays} ${quote.validDays === 1 ? 'día' : 'días'} desde la fecha de emisión`,
+          heading(tx.terms),
+          `${tx.start}: ${formatDate(quote.startDate)}`,
+          tx.duration(quote.durationDays!),
+          tx.validity(quote.validDays!),
         ],
       },
       {
@@ -147,20 +174,20 @@ export function quoteDocument(quote: Quote) {
         columns: [
           {
             stack: [
-              { text: 'Por la empresa', bold: true, color: ACCENT },
+              { text: tx.forCompany, bold: true, color: ACCENT },
               { image: company.signature, fit: [180, 62], margin: [0, 8, 0, 4] },
               { text: company.name },
-              { text: `Fecha: ${formatDate(quote.date)}` },
+              { text: `${tx.date}: ${formatDate(quote.date)}` },
             ],
           },
           {
             stack: [
-              { text: 'Respuesta del cliente', bold: true, color: ACCENT },
-              { columnGap: 4, columns: [box, { text: 'Acepto el presupuesto' }], margin: [0, 8, 0, 4] },
-              { columnGap: 4, columns: [box, { text: 'Rechazo el presupuesto' }], margin: [0, 0, 0, 40] },
+              { text: tx.answer, bold: true, color: ACCENT },
+              { columnGap: 4, columns: [box, { text: tx.accept }], margin: [0, 8, 0, 4] },
+              { columnGap: 4, columns: [box, { text: tx.reject }], margin: [0, 0, 0, 40] },
               { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 220, y2: 0, lineWidth: 0.7 }] },
-              { text: 'Firma del cliente', color: MUTED, fontSize: 8, margin: [0, 2, 0, 8] },
-              'Fecha: ____ / ____ / ________',
+              { text: tx.clientSignature, color: MUTED, fontSize: 8, margin: [0, 2, 0, 8] },
+              `${tx.date}: ____ / ____ / ________`,
             ],
           },
         ],
@@ -176,5 +203,5 @@ export async function quotePdf(quote: Quote): Promise<File> {
   ])
   pdfMake.addVirtualFileSystem(vfs)
   const blob = await pdfMake.createPdf(quoteDocument(quote)).getBlob()
-  return new File([blob], `Presupuesto-${quote.number}.pdf`, { type: 'application/pdf' })
+  return new File([blob], `${TEXT[quote.lang ?? 'es'].file}-${quote.number}.pdf`, { type: 'application/pdf' })
 }

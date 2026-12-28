@@ -25,6 +25,12 @@ it('прави протокол, без да пази отговора и без
   expect(body.store).toBe(false)
   expect(JSON.parse(body.input)).toEqual({ rooms: [{ kind: 'bathroom', m2: 12.5 }], transcript: 'текст' })
 })
+it('преводът трябва да е със същия брой текстове', async () => {
+  reply(output({ translations: ['Bany ', 'Cuina'] }))
+  expect(await ai.toCatalan(['Baño', 'Cocina'])).toEqual(['Bany', 'Cuina'])
+  reply(output({ translations: ['Bany'] }))
+  await fails(ai.toCatalan(['Baño', 'Cocina']), 'service')
+})
 it('праща аудиото с правилно разширение и езици', async () => {
   reply({ text: ' Hola ' })
   expect(await ai.transcribe(new Blob(['x'], { type: 'audio/mp4' }))).toBe('Hola')

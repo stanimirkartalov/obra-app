@@ -3,7 +3,7 @@ import { BackupError, createBackup, readBackup, type BackupData } from './backup
 import { parsePriceCsv, toPriceCsv } from './csv'
 import { formatMoney, parseHundredths, toInput } from './number'
 import { addDays, divRound, lineTotals, missingFields, quoteTotals, weekOf } from './quote'
-import { samplePrices } from './samplePrices'
+import { catalanName, samplePrices } from './samplePrices'
 import { emptyCompany, type Quote, type QuoteLine } from './types'
 
 const line = (qty: number | null, material: number | null, labor: number | null): QuoteLine => ({
@@ -80,6 +80,13 @@ const client = { name: 'Cliente Ejemplo', taxId: '', phone: '', email: '' }
 describe('готовност за одобрение', () => {
   it('пълна оферта няма липси', () =>
     expect(missingFields(quote(), company, client, 'C/ Ejemplo 2')).toEqual([]))
+  it('каталонска оферта иска каталонски текстове', () => {
+    const q: Quote = { ...quote(), lang: 'ca' }
+    expect(missingFields(q, company, client, 'a')).toEqual(['description', 'incompleteLines'])
+    q.descriptionCa = 'Reforma del bany'
+    q.lines = [{ ...q.lines[0], nameCa: 'prova' }]
+    expect(missingFields(q, company, client, 'a')).toEqual([])
+  })
   it('казва какво липсва', () => {
     const q = { ...quote(), lines: [line(0, 1, 1)], validDays: null, startDate: '' }
     expect(missingFields(q, emptyCompany(), client, ' ')).toEqual([
@@ -94,6 +101,11 @@ describe('ценова листа CSV', () => {
   it('експортът се импортира обратно', () => {
     const rows = [...samplePrices, { ...samplePrices[0], code: 'X', nameEs: 'a; "b"\nc' }]
     expect(parsePriceCsv(toPriceCsv(rows))).toEqual({ rows, errors: [] })
+  })
+  it('приема и файл без колона за каталонски', () => {
+    expect(parsePriceCsv(head + 'A;;;Pintura;m2;1;1\n').rows[0]).not.toHaveProperty('nameCa')
+    expect(catalanName({ nameEs: 'Alisado de paredes' })).toBe('Allisat de parets')
+    expect(catalanName({ nameEs: 'Alisado de paredes', nameCa: 'Meu' })).toBe('Meu')
   })
   it('чете запетаи с десетични в кавички', () => {
     const r = parsePriceCsv('code,category,name_bg,name_es,unit,material,labor\nA,,,Pintura,м²,"1,5",2\n')
@@ -119,7 +131,7 @@ describe('резервно копие', () => {
     photos: [1, 2].map((n) => ({ id: 'p' + n, siteId: 's', createdAt: 'x',
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
     prices: [{ id: 'i', ...samplePrices[0] }],
-    quotes: [{ ...quote(), lines: [{ ...line(100, 100, 100), roomIds: ['r'], surface: 'walls' }] }, { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    quotes: [{ ...quote(), lang: 'ca', descriptionCa: 'Reforma', lines: [{ ...line(100, 100, 100), nameCa: 'prova', roomIds: ['r'], surface: 'walls' }] }, { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
     workers: [{ id: 'w', name: 'Работник Пример', trade: 'плочки', phone: '' }],
     shifts: [{ id: 'sh', date: '2027-01-04', workerId: 'w', siteId: 's' }],
     protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',
