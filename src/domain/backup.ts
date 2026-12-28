@@ -1,9 +1,11 @@
+import { linkClients } from './clients'
 import {
   MATERIAL_UNITS, MESSAGE_LANGS, ROOM_KINDS, SIZE_UNITS, SURFACES, UNITS, VAT_RATES,
-  type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Shift, type Site, type Worker,
+  type ClientRecord, type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Shift, type Site, type Worker,
 } from './types'
 
 export interface BackupData {
+  clients: ClientRecord[]
   sites: Site[]
   photos: Photo[]
   prices: PriceItem[]
@@ -15,7 +17,7 @@ export interface BackupData {
 }
 
 const FORMAT = 'obra-app-backup'
-const VERSION = 4 // 1: преди протоколите, 2: преди работниците, 3: преди графика
+const VERSION = 5 // 1: преди протоколите, 2: преди работниците, 3: преди графика, 4: преди клиентите
 
 async function toBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -61,8 +63,9 @@ const company = obj({
   logo: optional(png),
 })
 const backup = obj({
+  clients: list(obj({ id, name: str, taxId: str, phone: str, email: str, createdAt: str })),
   sites: list(obj({
-    id, client, address: str, notes: str, createdAt: str,
+    id, clientId: optional(id), client, address: str, notes: str, createdAt: str,
     startDate: optional(date), endDate: optional(date), done: optional(oneOf([true, false])),
     priority: optional(oneOf([true, false])), workerIds: optional(list(id)),
     rooms: list(obj({ id, kind: oneOf(ROOM_KINDS), name: str, area: intOrNull, notes: str,
@@ -108,17 +111,19 @@ export class BackupError extends Error {}
 export function readBackup(text: string): BackupData {
   try {
     const raw = JSON.parse(text)
-    if (raw?.format !== FORMAT || ![1, 2, 3, VERSION].includes(raw.version)) throw new BackupError()
+    if (raw?.format !== FORMAT || ![1, 2, 3, 4, VERSION].includes(raw.version)) throw new BackupError()
     if (raw.version < 2) raw.protocols = []
     if (raw.version < 3) raw.workers = []
     if (raw.version < 4) raw.shifts = []
+    if (raw.version < 5) raw.clients = []
     if (!backup(raw)) throw new BackupError()
     const photos = raw.photos.map(
       ({ data, type, ...meta }: { data: string; type: string }) =>
         ({ ...meta, blob: fromBase64(data, type) }) as Photo,
     )
-    const { sites, prices, quotes, protocols, workers, shifts, settings } = raw
-    return { sites, prices, quotes, protocols, workers, shifts, settings, photos }
+    const { prices, quotes, protocols, workers, shifts, settings } = raw
+    const { sites, clients } = linkClients(raw.sites, raw.clients, () => crypto.randomUUID())
+    return { clients, sites, prices, quotes, protocols, workers, shifts, settings, photos }
   } catch {
     throw new BackupError('invalid backup')
   }

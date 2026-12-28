@@ -6,6 +6,8 @@ import { formatDate, todayIso } from '../domain/quote'
 import { MESSAGE_LANGS, type MessageLang, type Question } from '../domain/types'
 import { useT } from '../i18n'
 import { jobs, processRecording } from '../process'
+import { demolish } from './demolish'
+import { Fold, Working } from './layout'
 import { activeRecording, recorderFailed, startRecording, stopRecording } from '../recorder'
 import { useStore } from '../store'
 import { Loading, Text, useRecord } from './common'
@@ -60,8 +62,8 @@ export function Recordings({ siteId }: { siteId: string }) {
     if (protocolId && location.hash === here) location.hash = `#/protocol/${protocolId}`
   }
   return (
-    <section>
-      <h2>{t('visit')}</h2>
+    <Fold icon="visit" title={t('visit')} open={false} force={!!recordings?.length || failed}
+      summary={protocols?.length ? `${t('protocol')}: ${protocols.length}` : ''}>
       {protocols && protocols.length > 0 && (
         <ul className="list">
           {protocols.map((p) => (
@@ -81,10 +83,10 @@ export function Recordings({ siteId }: { siteId: string }) {
           <div className="card" key={r.id}>
             <p><strong>{t('recording')} {formatDate(todayIso(new Date(r.createdAt)))}</strong> · {formatDuration(r.seconds)}</p>
             {job && 'error' in job && <AiErrorNote code={job.error} />}
-            {step ? <p role="status">{t(step)}</p> : (
+            {step ? <Working>{t(step)}</Working> : (
               <div className="actions">
                 <button className="primary" onClick={() => make(r.id)}>{t('makeProtocol')}</button>
-                <button className="danger" onClick={() => confirm(t('confirmDeleteRecording')) && deleteRecording(r.id)}>{t('delete')}</button>
+                <button className="danger" onClick={(e) => confirm(t('confirmDeleteRecording')) && demolish(e.currentTarget, () => deleteRecording(r.id))}>{t('delete')}</button>
               </div>
             )}
           </div>
@@ -103,7 +105,7 @@ export function Recordings({ siteId }: { siteId: string }) {
           <p className="muted hint">{t('recordHint')}{!getKey() && <> <a href="#/settings">{t('needKey')}</a></>}</p>
         </>
       )}
-    </section>
+    </Fold>
   )
 }
 
@@ -191,10 +193,9 @@ export function ProtocolScreen({ id }: { id: string }) {
           <button className="danger" onClick={() => confirm(t('confirmDelete')) && update({ transcript: '' })}>{t('deleteTranscript')}</button>
         </details>
       )}
-      <button className="link danger" onClick={async () => {
+      <button className="link danger" onClick={() => {
         if (!confirm(t('confirmDelete'))) return
-        await db.protocols.delete(id)
-        location.hash = `#/site/${protocol.siteId}`
+        demolish(null, async () => { await db.protocols.delete(id); location.hash = `#/site/${protocol.siteId}` })
       }}>{t('deleteProtocol')}</button>
     </>
   )

@@ -126,7 +126,8 @@ describe('ценова листа CSV', () => {
 
 describe('резервно копие', () => {
   const data = (): BackupData => ({
-    sites: [{ id: 's', client, address: 'C/ Ejemplo 2', notes: 'бележка', createdAt: 'x',
+    clients: [{ id: 'c', ...client, createdAt: 'x' }],
+    sites: [{ id: 's', clientId: 'c', client, address: 'C/ Ejemplo 2', notes: 'бележка', createdAt: 'x',
       rooms: [{ id: 'r', kind: 'kitchen', name: '', area: 1250, notes: '', perimeter: 1500, height: null }] }],
     photos: [1, 2].map((n) => ({ id: 'p' + n, siteId: 's', createdAt: 'x',
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
@@ -161,7 +162,12 @@ describe('резервно копие', () => {
     expect(() => readBackup(remote)).toThrow(BackupError)
   })
   it('приема копия от старите версии', async () => {
-    const { shifts: _s, ...third } = JSON.parse(await (await createBackup(data())).text())
+    const { clients: _c, ...fourth } = JSON.parse(await (await createBackup(data())).text())
+    delete fourth.sites[0].clientId
+    const read = readBackup(JSON.stringify({ ...fourth, version: 4 }))
+    expect(read.clients).toMatchObject([client])
+    expect(read.sites[0].clientId).toBe(read.clients[0].id)
+    const { shifts: _s, ...third } = fourth
     expect(readBackup(JSON.stringify({ ...third, version: 3 }))).toMatchObject({ shifts: [], workers: [{ id: 'w' }] })
     const { workers: _w, ...second } = third
     expect(readBackup(JSON.stringify({ ...second, version: 2 }))).toMatchObject({ workers: [], protocols: [{ id: 'pr' }] })
@@ -178,7 +184,7 @@ describe('резервно копие', () => {
   })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
-    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":4', '"version":5'), good.replace('"date":"2027-01-04"', '"date":""'), good.replace('"done":false', '"done":1'),
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":5', '"version":6'), good.replace('"date":"2027-01-04"', '"date":""'), good.replace('"done":false', '"done":1'),
       good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
       expect(() => readBackup(bad)).toThrow(BackupError)
   })

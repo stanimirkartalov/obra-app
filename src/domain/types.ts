@@ -31,8 +31,15 @@ export interface Client {
   email: string
 }
 
+export interface ClientRecord extends Client {
+  id: string
+  createdAt: string
+}
+
 export interface Site {
   id: string
+  clientId: string
+  /** Копие на клиента, за да се чете обектът сам. Променя се само през updateClient. */
   client: Client
   address: string
   notes: string

@@ -185,7 +185,7 @@ export function FileActions({ file, label, onDone }: { file: File; label: string
 
 export function Loading({ value, children }: { value: unknown; children?: ReactNode }) {
   const t = useT()
-  if (value === undefined) return <p className="muted">{t('loading')}</p>
+  if (value === undefined) return <div className="skeleton" role="status" aria-label={t('loading')}><i /><i /><i /></div>
   if (value === null) return <p>{t('notFound')} <a href="#/">{t('sites')}</a></p>
   return <>{children}</>
 }

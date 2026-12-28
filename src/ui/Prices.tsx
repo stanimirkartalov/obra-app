@@ -1,3 +1,4 @@
+import { demolish } from './demolish'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
@@ -42,10 +43,9 @@ function Editor({ item, taken, onClose }: { item: Draft; taken: Set<string>; onC
         <button className="primary" disabled={!valid}>{t('save')}</button>
         <button type="button" onClick={onClose}>{t('cancel')}</button>
         {item.code && (
-          <button type="button" className="danger" onClick={async () => {
+          <button type="button" className="danger" onClick={(e) => {
             if (!confirm(t('confirmDelete'))) return
-            await db.prices.delete(item.id)
-            onClose()
+            demolish(e.currentTarget, async () => { await db.prices.delete(item.id); onClose() })
           }}>{t('delete')}</button>
         )}
       </div>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { createQuote, createSite, db, deleteSite, newId } from '../db'
+import { assignClient, createQuote, createSite, db, deleteSite, newId, updateClient } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import { formatMoney, formatQty } from '../domain/number'
+import { isBlank } from '../domain/clients'
 import { deadline } from '../domain/deadline'
 import { DEFAULT_HEIGHT } from '../domain/surface'
 import { ROOM_KINDS, type Photo, type Room, type RoomKind, type Site } from '../domain/types'
@@ -11,6 +12,9 @@ import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
 import { RoomDictation } from './Dictation'
+import { CallButton, ClientFields, ClientPicker } from './Clients'
+import { demolish } from './demolish'
+import { Fold, Hero } from './layout'
 import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday, useUnit } from './common'
 
@@ -56,7 +60,10 @@ export function SiteList() {
     <>
       <div className="title-row">
         <h1>{t('sites')}</h1>
-        <button className="primary" onClick={async () => { location.hash = `#/site/${await createSite()}` }}>
+        <button className="primary" onClick={async () => {
+          const known = await db.clients.filter((c) => !isBlank(c)).count()
+          location.hash = known ? '#/new' : `#/site/${await createSite()}`
+        }}>
           {t('newSite')}
         </button>
       </div>
@@ -121,8 +128,7 @@ function Photos({ siteId }: { siteId: string }) {
     }
   }
   return (
-    <section>
-      <h2>{t('photos')}</h2>
+    <Fold icon="photos" title={t('photos')} summary={photos?.length || ''}>
       <div className="photos">
         {photos?.map((p, i) => (
           <button key={p.id} onClick={() => setOpenId(p.id)}><PhotoImage photo={p} alt={`${t('photo')} ${i + 1}`} /></button>
@@ -137,11 +143,11 @@ function Photos({ siteId }: { siteId: string }) {
           <PhotoImage photo={open} alt={t('photo')} />
           <div className="actions">
             <button autoFocus onClick={() => setOpenId('')}>{t('close')}</button>
-            <button className="danger" onClick={() => confirm(t('confirmDelete')) && db.photos.delete(open.id)}>{t('delete')}</button>
+            <button className="danger" onClick={(e) => confirm(t('confirmDelete')) && demolish(e.currentTarget.closest('.viewer')!.querySelector('img'), () => db.photos.delete(open.id))}>{t('delete')}</button>
           </div>
         </div>
       )}
-    </section>
+    </Fold>
   )
 }
 
@@ -152,9 +158,14 @@ export function SiteScreen({ id }: { id: string }) {
   const unit = useUnit()
   const quotes = useLiveQuery(() => db.quotes.where('siteId').equals(id).sortBy('createdAt'), [id])
   const workers = useLiveQuery(() => db.workers.orderBy('name').toArray())
+  const [linking, setLinking] = useState(false)
   if (!site) return <Loading value={site} />
 
-  const setClient = (patch: Partial<typeof site.client>) => update({ client: { ...site.client, ...patch } })
+  const { client } = site
+  const setClient = (patch: Partial<typeof client>) => {
+    update((now) => ({ client: { ...now.client, ...patch } }))
+    void updateClient(site.clientId, patch)
+  }
   const setRoom = (roomId: string, patch: Partial<Room>) =>
     update({ rooms: site.rooms.map((r) => (r.id === roomId ? { ...r, ...patch } : r)) })
   const status = statusOf(site)
@@ -164,21 +175,35 @@ export function SiteScreen({ id }: { id: string }) {
   return (
     <>
       <a className="back" href="#/">‹ {t('sites')}</a>
-      <h1>{site.client.name || t('newSite')}</h1>
-      <section>
-        <h2>{t('client')}</h2>
-        <div className="grid">
-          <Text label={t('name')} value={site.client.name} onChange={(name) => setClient({ name })} />
-          <Text label={t('siteAddress')} value={site.address} onChange={(address) => update({ address })} />
-          <Text label={t('phone')} type="tel" value={site.client.phone} onChange={(phone) => setClient({ phone })} />
-          <Text label={t('email')} type="email" value={site.client.email} onChange={(email) => setClient({ email })} />
-          <Text label={t('taxId')} value={site.client.taxId} onChange={(taxId) => setClient({ taxId })} />
-        </div>
-        <Text label={t('notes')} multiline value={site.notes} onChange={(notes) => update({ notes })} />
-      </section>
-      <section>
-        <h2>{t('deadline')}</h2>
-        {status && <p className={`due-${status.level}`}><span className="due">{status.text}</span></p>}
+      <Hero eyebrow={t('site')} title={client.name || t('newSite')} subtitle={site.address}>
+        {status && <span className={`due-${status.level}`}><span className="due">{status.text}</span></span>}
+        <CallButton phone={client.phone} />
+        {!isBlank(client) && <a className="button" href={`#/client/${site.clientId}`}>{t('history')}</a>}
+      </Hero>
+      <Fold icon="clients" title={t('clientAndAddress')} open={!client.name.trim() || !site.address.trim()}
+        summary={[client.phone, client.email].filter(Boolean).join(' · ')}>
+        {linking ? (
+          <>
+            <ClientPicker except={site.clientId} onPick={async (c) => {
+              await assignClient(id, c.id)
+              const { name, taxId, phone, email } = c
+              update({ clientId: c.id, client: { name, taxId, phone, email } })
+              setLinking(false)
+            }} />
+            <button onClick={() => setLinking(false)}>{t('cancel')}</button>
+          </>
+        ) : (
+          <>
+            <div className="grid">
+              <ClientFields client={client} onChange={setClient} />
+              <Text label={t('siteAddress')} value={site.address} onChange={(address) => update({ address })} />
+            </div>
+            <Text label={t('notes')} multiline value={site.notes} onChange={(notes) => update({ notes })} />
+            <button className="link" onClick={() => setLinking(true)}>{t('linkClient')}</button>
+          </>
+        )}
+      </Fold>
+      <Fold icon="deadline" title={t('deadline')} open={false} summary={status?.text ?? t('notSet')}>
         <div className="grid">
           <Text label={t('siteStart')} type="date" value={site.startDate ?? ''} onChange={(startDate) => update({ startDate })} />
           <Text label={t('siteEnd')} type="date" value={site.endDate ?? ''} onChange={(endDate) => update({ endDate })} />
@@ -193,9 +218,9 @@ export function SiteScreen({ id }: { id: string }) {
           <span>{t('siteDone')}</span>
         </label>
         <p className="muted">{t('deadlineHint')}</p>
-      </section>
-      <section>
-        <h2>{t('team')}</h2>
+      </Fold>
+      <Fold icon="team" title={t('team')} open={false}
+        summary={workers?.filter((w) => site.workerIds?.includes(w.id)).map((w) => w.name).join(', ') || t('nobody')}>
         {workers?.length === 0 && <p><a href="#/team">{t('goTeam')}</a></p>}
         {workers?.map((w) => (
           <label className="check" key={w.id}>
@@ -206,12 +231,13 @@ export function SiteScreen({ id }: { id: string }) {
             <span>{w.name}{w.trade && <span className="muted"> · {w.trade}</span>}</span>
           </label>
         ))}
-      </section>
-      <section>
-        <h2>{t('rooms')}{area > 0 && <span className="muted"> · {t('totalArea')} {formatQty(area)} {unit('m2')}</span>}</h2>
+      </Fold>
+      <Fold icon="rooms" title={t('rooms')}
+        summary={site.rooms.length ? `${site.rooms.length}${area > 0 ? ` · ${t('totalArea')} ${formatQty(area)} ${unit('m2')}` : ''}` : ''}>
         <RoomDictation rooms={site.rooms} onAdd={(changes) => update((now) => ({ rooms: applyRooms(now.rooms, changes) }))} />
         {site.rooms.map((room) => (
-          <div className="card" key={room.id}>
+          <Fold small key={room.id} open={!room.area} title={`${t(room.kind)}${room.name && ` (${room.name})`}`}
+            summary={room.area ? `${formatQty(room.area)} ${unit('m2')}` : t('noArea')}>
             <div className="grid">
               <Field label={t('roomKind')}>
                 {(fid) => (
@@ -226,21 +252,20 @@ export function SiteScreen({ id }: { id: string }) {
               <Text label={t('roomName')} value={room.name} onChange={(name) => setRoom(room.id, { name })} />
               <Text label={t('notes')} value={room.notes} onChange={(notes) => setRoom(room.id, { notes })} />
             </div>
-            <button className="link danger" onClick={() =>
-              confirm(t('confirmDelete')) && update({ rooms: site.rooms.filter((r) => r.id !== room.id) })}>
+            <button className="link danger" onClick={(e) => confirm(t('confirmDelete')) &&
+              demolish(e.currentTarget, () => update((now) => ({ rooms: now.rooms.filter((r) => r.id !== room.id) })))}>
               {t('delete')}
             </button>
-          </div>
+          </Fold>
         ))}
         <button onClick={() => update({
           rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
             height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
         })}>{t('addRoom')}</button>
-      </section>
+      </Fold>
       <Photos siteId={id} />
       <Recordings siteId={id} />
-      <section>
-        <h2>{t('quotes')}</h2>
+      <Fold icon="quotes" title={t('quotes')} summary={quotes?.length || ''}>
         <ul className="list">
           {quotes?.map((q) => (
             <li key={q.id}>
@@ -253,12 +278,11 @@ export function SiteScreen({ id }: { id: string }) {
           ))}
         </ul>
         <button className="primary" onClick={async () => { location.hash = `#/quote/${await createQuote(id)}` }}>{t('newQuote')}</button>
-      </section>
+      </Fold>
       <button className="link danger" onClick={async () => {
         if (!confirm(t('confirmDeleteSite'))) return
         if (activeRecording.get()?.siteId === id) await stopRecording()
-        await deleteSite(id)
-        location.hash = '#/'
+        demolish(null, async () => { await deleteSite(id); location.hash = '#/' })
       }}>{t('deleteSite')}</button>
     </>
   )
