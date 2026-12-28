@@ -2,7 +2,8 @@ import { useContext, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addShift, copyLastDay, db } from '../db'
 import { addDays, formatDate, weekOf } from '../domain/quote'
-import type { Site } from '../domain/types'
+import { whatsappUrl } from '../domain/whatsapp'
+import type { Site, Worker } from '../domain/types'
 import { LangContext, useT } from '../i18n'
 import { TeamTabs, useToday } from './common'
 
@@ -22,6 +23,13 @@ export function WeekScreen() {
   const siteName = (s?: Site) => (s && (s.client.name || s.address)) || t('unnamed')
   const byId = new Map(sites.map((s) => [s.id, s]))
   const of = (date: string, workerId: string) => shifts.filter((s) => s.date === date && s.workerId === workerId)
+  // Работникът получава адреса; името на клиента само ако няма адрес.
+  const place = (s?: Site) => s?.address || siteName(s)
+  const weekText = (w: Worker) => [
+    t('weekGreeting').replace('{name}', w.name).replace('{week}', `${formatDate(days[0])} – ${formatDate(days[6])}`),
+    ...days.filter((d) => of(d, w.id).length).map((d) =>
+      `${dayName(d, 'long')} ${formatDate(d).slice(0, 5)}: ${of(d, w.id).map((s) => place(byId.get(s.siteId))).join(' + ')}`),
+  ].join('\n')
   const dayIsEmpty = !shifts.some((s) => s.date === day)
 
   return (
@@ -84,7 +92,10 @@ export function WeekScreen() {
                     <div key={d}><dt>{dayName(d, 'short')}</dt><dd>{of(d, w.id).map((s) => siteName(byId.get(s.siteId))).join(', ')}</dd></div>
                   ))}
                 </dl>
-                {!shifts.some((s) => s.workerId === w.id) && <p className="muted">{t('nothingPlanned')}</p>}
+                {shifts.some((s) => s.workerId === w.id)
+                  ? <a className="button" href={whatsappUrl(w.phone, weekText(w))} target="_blank" rel="noopener noreferrer"
+                      aria-label={`${t('sendWhatsapp')}: ${w.name}`}>{t('sendWhatsapp')}</a>
+                  : <p className="muted">{t('nothingPlanned')}</p>}
               </div>
             ))}
           </section>
