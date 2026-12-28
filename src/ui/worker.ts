@@ -38,19 +38,19 @@ const COLORS = `<defs>
   <clipPath id="bv-body-clip"><path d="${BODY_SHAPE}"/></clipPath><clipPath id="bv-head-clip"><path d="${HEAD_SHAPE}"/></clipPath>
 </defs>`
 
-const HAIR = 'fill="none" stroke-width=".9" stroke-linecap="round" opacity=".8"'
+const HAIR = 'fill="none" stroke-width=".7" stroke-linecap="round" opacity=".85"'
 
 const BODY = `
   <ellipse cx="50" cy="126" rx="40" ry="3" fill="#17212b" opacity=".18"/>
   <g class="beaver-tail"><path d="${TAIL_SHAPE}" fill="url(#bv-tail)"/><path d="${TAIL_SHAPE}" fill="url(#bv-scales)"/></g>
   <path d="${BODY_SHAPE}" fill="url(#bv-fur)" stroke="#68431f" stroke-width="3" stroke-dasharray=".6 .9"/>
-  <g clip-path="url(#bv-body-clip)"><g ${HAIR}>${fur(420, 55, 84, 31, 43, (x) => 100 + (55 - x) * 0.7)}</g><ellipse cx="72" cy="92" rx="17" ry="30" fill="url(#bv-belly)"/></g>
+  <g clip-path="url(#bv-body-clip)"><g ${HAIR}>${fur(760, 55, 84, 31, 43, (x) => 100 + (55 - x) * 0.7)}</g><ellipse cx="72" cy="92" rx="17" ry="30" fill="url(#bv-belly)"/><ellipse cx="66" cy="55" rx="26" ry="11" fill="#1c1006" opacity=".28"/></g>
   <path d="M48 119c8-6 20-6 28-2l12 4c3 1 3 5 0 5H50c-5 0-6-4-2-7z" fill="#33261f"/><path d="M70 119l8 6M77 119l7 5" stroke="#6b564a" stroke-width="1"/>
   <path class="beaver-jaw" d="M72 56h17c0 7-4 11-9 11-5-1-8-5-8-11z" fill="#4a2a1c"/>
   <path d="M81 55h4.600v9.500q-2.300 1.500-4.600 0zM86 55h4.600v9q-2.300 1.500-4.600 .5z" fill="url(#bv-tooth)" stroke="#8a4a12" stroke-width=".6"/>
   <circle cx="50" cy="29" r="6.500" fill="#5d3a20"/><circle cx="50.500" cy="30" r="3.500" fill="#2e1b0f"/>
   <path d="${HEAD_SHAPE}" fill="url(#bv-fur)" stroke="#68431f" stroke-width="3" stroke-dasharray=".6 .9"/>
-  <g clip-path="url(#bv-head-clip)"><g ${HAIR}>${fur(230, 70, 38, 27, 23, (_, y) => 165 + (y - 38) * -1.6)}</g><ellipse cx="86" cy="49" rx="15" ry="11" fill="url(#bv-belly)"/></g>
+  <g clip-path="url(#bv-head-clip)"><g ${HAIR}>${fur(430, 70, 38, 27, 23, (_, y) => 165 + (y - 38) * -1.6)}</g><ellipse cx="86" cy="49" rx="15" ry="11" fill="url(#bv-belly)"/></g>
   <path d="M88 34c4-2 8 0 8 4 0 3-3 5-6 4s-5-6-2-8z" fill="#1c1310"/><path d="M90 35.500q2-1 3.500 .3" stroke="#8d7a70" stroke-width="1" fill="none" stroke-linecap="round"/>
   <path d="M90 43q-1 6-7 7" stroke="#2e1b0f" stroke-width="1.300" fill="none" stroke-linecap="round"/>
   <path d="M84 47l15 1M84 49l14 5M83 51l11 8" stroke="#f0e2d0" stroke-width=".5" opacity=".8"/>
@@ -92,13 +92,52 @@ ${BODY}
   ${arm(81, 85)}
 </g></svg>`
 
-/** Дърпа с въжета блока зад себе си (.puller). */
-export const PULLER_SVG = `<svg viewBox="-70 0 180 130" aria-hidden="true">
+/** Гума с джанта; върти се около (x, y). */
+const wheel = (x: number, y: number, r: number) => `<g class="wheel" style="transform-origin:${x}px ${y}px">
+  <circle cx="${x}" cy="${y}" r="${r}" fill="#1b1e22"/><circle cx="${x}" cy="${y}" r="${r - 1.2}" fill="none" stroke="#3b4148" stroke-width="2.400" stroke-dasharray="2.200 2.600"/>
+  <circle cx="${x}" cy="${y}" r="${r * 0.6}" fill="url(#fl-rim)" stroke="#0e1013"/><circle cx="${x}" cy="${y}" r="${r * 0.2}" fill="#4a525a"/>
+  ${[0, 72, 144, 216, 288].map((a) => `<circle cx="${x}" cy="${y - r * 0.4}" r="1.300" fill="#2a2f35" transform="rotate(${a} ${x} ${y})"/>`).join('')}
+</g>`
+
+/** Ширина и височина на рисунката; вилиците са вляво от 0, а мачтата опира в товара. Земята е на 150. */
+export const FORKLIFT = { left: -64, width: 220, height: 152 }
+
+/** Бобърът кара мотокар с вилици наляво (.forks се спускат, .wheel се въртят). Собствена рисунка, без марка. */
+export const FORKLIFT_SVG = `<svg viewBox="${FORKLIFT.left} 0 ${FORKLIFT.width} ${FORKLIFT.height}" aria-hidden="true">
 ${COLORS}
-<g fill="none" stroke="#8c6433" stroke-width="4" stroke-linecap="round"><path d="M-68 62 46 82M-68 112 46 82"/></g>
-<g stroke="#d9b27c" stroke-width="2.200" stroke-dasharray="3 2.500"><path d="M-68 62 46 82M-68 112 46 82"/></g>
-<circle cx="-67" cy="62" r="4" fill="#2c3e50"/><circle cx="-67" cy="112" r="4" fill="#2c3e50"/>
-<g class="puller">${BODY}
-  <path d="M36 78Q52 98 78 88" fill="none" stroke="#8c6433" stroke-width="4.500" stroke-linecap="round"/><path d="M36 78Q52 98 78 88" fill="none" stroke="#d9b27c" stroke-width="2.400" stroke-dasharray="3 2.500"/>
-  ${arm(73, 88)}
+<defs>
+  <linearGradient id="fl-body" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f9a950"/><stop offset=".35" stop-color="#e67e22"/><stop offset="1" stop-color="#a9510c"/></linearGradient>
+  <linearGradient id="fl-iron" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5b646e"/><stop offset=".5" stop-color="#343b43"/><stop offset="1" stop-color="#1c2126"/></linearGradient>
+  <linearGradient id="fl-mast" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#20252a"/><stop offset=".4" stop-color="#6d7781"/><stop offset="1" stop-color="#2a3036"/></linearGradient>
+  <linearGradient id="fl-fork" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#aab3bb"/><stop offset="1" stop-color="#4b535b"/></linearGradient>
+  <radialGradient id="fl-rim" cx=".35" cy=".3" r=".9"><stop stop-color="#eef1f3"/><stop offset=".6" stop-color="#a5aeb6"/><stop offset="1" stop-color="#6a737c"/></radialGradient>
+  <pattern id="fl-stripes" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0h9v9H0z" fill="#f5c518"/><path d="M0 0h4.500v9H0z" fill="#1b1e22"/></pattern>
+</defs>
+<ellipse cx="76" cy="149" rx="74" ry="2.600" fill="#17212b" opacity=".28"/>
+<g class="cab">
+  <path d="M108 86 103 22" stroke="#20252a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M88 62q9-2 10 5l3 33H88z" fill="#23282d"/><path d="M90 66q5-1 6 3l2 24" stroke="#4a525a" stroke-width="1.500" fill="none"/>
+  <g transform="translate(101 24) scale(-.6 .6)">${BODY}${arm(88, 94)}</g>
+  <path d="M34 104 44 82" stroke="#20252a" stroke-width="3.500"/><path d="M39 76l10 11" stroke="#14171a" stroke-width="4.500" stroke-linecap="round"/>
+  <path d="M20 122V97q0-6 6-6h10q5 0 6 5l3 14h15l3-10q1-4 6-4h27q4-11 14-12h14q15 1 17 17l3 25q0 6-6 6h-6a18 18 0 0 0-35 0H52a21 21 0 0 0-32-18z" fill="url(#fl-body)"/>
+  <path d="M97 96q4-10 13-11h14q13 1 15 16l3 24q0 5-5 5h-4a18 18 0 0 0-30-9z" fill="url(#fl-iron)"/>
+  <path d="M107 90h16q9 1 11 9" stroke="#8b95a0" stroke-width="1.400" fill="none" opacity=".8"/>
+  <path d="M112 100h14M112 104h15M112 108h16" stroke="#14171a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M135 112l5 0 2 13q0 5-5 5h-3z" fill="url(#fl-stripes)"/>
+  <path d="M64 101h26" stroke="#ffd9ad" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><path d="M24 95h11" stroke="#ffd9ad" stroke-width="1.600" stroke-linecap="round" opacity=".8"/>
+  <path d="M66 106h24v14H66z" fill="none" stroke="#8a420a" stroke-width="1"/><circle cx="87" cy="113" r="1.300" fill="#5e2c05"/>
+  <path d="M45 112h15v5H45z" fill="#20252a"/><path d="M47 114.500h11" stroke="#59626b" stroke-width="1" stroke-dasharray="1.500 1.200"/>
+  <path d="M25 94 38 22" stroke="#20252a" stroke-width="5" stroke-linecap="round"/><path d="M25.500 88 37 25" stroke="#6d7781" stroke-width="1"/>
+  <path d="M33 17h74q5 0 5 4t-4 4H34q-4 0-4-4t3-4z" fill="url(#fl-iron)"/><path d="M36 18.500h68" stroke="#8b95a0" stroke-width="1"/>
+  <path d="M90 17v-4h9v4z" fill="#20252a"/><path class="beacon" d="M91 13q0-7 3.500-7t3.500 7z" fill="#ff9d1c"/>
+  <path d="M29 34h7v8h-7z" fill="#20252a"/><path d="M28 35h3v6h-3z" fill="#fff3c4"/>
+</g>
+${wheel(33, 131, 18)}${wheel(119, 134, 15)}
+<g>
+  <path d="M3 12h5v128H3zM12 12h5v128h-5z" fill="url(#fl-mast)"/><path d="M3 12h14v4H3zM3 72h14v3H3zM3 134h14v5H3z" fill="#343b43"/>
+  <path d="M10 20v110" stroke="#14171a" stroke-width="2" stroke-dasharray="1.600 1.200"/><path d="M16 118l14-6" stroke="#8b95a0" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g class="forks">
+  <path d="M-1 74h5v60h-5z" fill="url(#fl-mast)"/><path d="M-1 82h12v5H-1zM-1 118h12v5H-1z" fill="#23282d"/>
+  <path d="M3 128v9q0 3-3 3h-56q-6 0-8-3l64-3v-6z" fill="url(#fl-fork)" stroke="#2a3036" stroke-width=".6"/>
 </g></svg>`

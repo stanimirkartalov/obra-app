@@ -1,15 +1,18 @@
-import { PULLER_SVG } from './worker'
+import { FORKLIFT, FORKLIFT_SVG } from './worker'
 
-const PULL_MS = 2300
-const LEAVE_MS = 450
-const TUGS = 4
-/** Ширина на бобъра заедно с въжетата. */
-const PULLER = 157
+const DRIVE_MS = 2500
+const LOWER_MS = 350
+const LEAVE_MS = 700
+const SCALE = 0.9
+/** Колко е вдигнат товарът, докато пътува. */
+const LIFT = 7
+/** Радиусът на предната гума в пиксели, за да се търкаля точно колкото пътят. */
+const WHEEL = 18 * SCALE
 
 let stop = () => {}
 
 /**
- * Създава нещо, а бобърът го издърпва с въжета на мястото му. Записът не чака анимацията,
+ * Създава нещо, а бобърът го докарва с мотокар на мястото му. Записът не чака анимацията,
  * а първото докосване, клавиш или превъртане я приключва, за да може веднага да се работи.
  */
 export async function build(selector: string, add: () => unknown) {
@@ -39,29 +42,43 @@ function pull(added: HTMLElement[]) {
   const blocks = added.filter(inView)
   if (!blocks.length) return
   const rect = blocks[0].getBoundingClientRect()
-  const top = Math.max(rect.top, 0)
-  const height = Math.min(rect.bottom, floor) - top
-
   const layer = document.createElement('div')
   layer.className = 'pulling'
   layer.setAttribute('aria-hidden', 'true')
-  const puller = document.createElement('div')
-  puller.innerHTML = PULLER_SVG
-  // Стъпва на долния ръб, а при висок блок е по средата му.
-  const feet = Math.max(top + Math.min(height, height / 2 + 57), 118)
-  Object.assign(puller.style, { left: `${rect.right}px`, top: `${feet - 114}px`, width: `${PULLER}px` })
-  layer.append(puller)
+  const truck = document.createElement('div')
+  truck.innerHTML = FORKLIFT_SVG
+  // Мачтата опира в десния край на блока, а вилиците (на 134 в рисунката) са под долния му ръб.
+  const bottom = Math.min(rect.bottom, floor - 18)
+  Object.assign(truck.style, {
+    left: `${rect.right + (FORKLIFT.left + 2) * SCALE}px`, top: `${bottom - LIFT - 134 * SCALE}px`, width: `${FORKLIFT.width * SCALE}px`,
+  })
+  layer.append(truck)
   document.body.append(layer)
 
-  // Блокът и бобърът се движат заедно, на няколко дърпания.
-  const distance = rect.right + PULLER
-  const path = Array.from({ length: TUGS + 1 }, (_, i) => ({
-    transform: `translateX(${-distance * (1 - i / TUGS)}px)`, easing: 'cubic-bezier(.45,0,.25,1)',
-  }))
-  const moves = [...blocks, puller].map((el) => el.animate(path, { duration: PULL_MS, fill: 'backwards' }))
+  // Вилиците сочат към товара: мотокарът го изтегля на заден ход, спуска го и се отдалечава.
+  const away = (FORKLIFT.width + FORKLIFT.left) * SCALE
+  const distance = rect.right + away
+  const total = DRIVE_MS + LOWER_MS
+  const easing = 'cubic-bezier(.35,0,.25,1)'
+  const stopped = DRIVE_MS / total
+  const turn = (px: number) => `rotate(${px / WHEEL}rad)`
+  const wheels = [...truck.querySelectorAll('.wheel')]
+  const moves = [
+    ...blocks.map((el) => el.animate([
+      { transform: `translate(${-distance}px, ${-LIFT}px)`, easing },
+      { transform: `translate(0, ${-LIFT}px)`, offset: stopped, easing: 'ease-in-out' },
+      { transform: 'none' },
+    ], { duration: total })),
+    truck.animate([{ transform: `translateX(${-distance}px)`, easing }, { transform: 'none', offset: stopped }, { transform: 'none' }], { duration: total }),
+    truck.querySelector('.forks')!.animate([{ transform: 'none' }, { transform: 'none', offset: stopped }, { transform: `translateY(${LIFT / SCALE}px)` }],
+      { duration: total, fill: 'forwards' }),
+    ...wheels.map((w) => w.animate([{ transform: turn(-distance), easing }, { transform: 'none', offset: stopped }, { transform: 'none' }], { duration: total })),
+  ]
   const leave = () => {
-    puller.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${PULLER}px)`, opacity: 0 }],
-      { duration: LEAVE_MS, easing: 'ease-in', fill: 'forwards' })
+    const gone = FORKLIFT.width * SCALE + 40
+    const options = { duration: LEAVE_MS, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' } as const
+    truck.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: `translateX(${gone}px)`, opacity: 0 }], options)
+    wheels.forEach((w) => w.animate([{ transform: 'none' }, { transform: turn(gone) }], options))
     timer = setTimeout(finish, LEAVE_MS)
   }
   const events = ['pointerdown', 'keydown', 'wheel', 'hashchange'] as const
@@ -72,7 +89,7 @@ function pull(added: HTMLElement[]) {
     moves.forEach((m) => m.cancel())
     layer.remove()
   }
-  let timer = setTimeout(leave, PULL_MS)
+  let timer = setTimeout(leave, total)
   events.forEach((e) => addEventListener(e, finish, { capture: true, passive: true }))
   stop = finish
 }

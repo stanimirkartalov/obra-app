@@ -259,7 +259,9 @@ main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .pulling { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .pulling div { position: absolute; }
 .pulling svg { display: block; width: 100%; overflow: visible; }
-.puller { animation: heave .575s cubic-bezier(.45,0,.25,1) infinite; transform-origin: 50px 126px; }
-.puller .beaver-jaw { animation: none; transform: scaleY(.35); }
-/* Един наклон на едно дърпане (PULL_MS / TUGS в build.ts). */
-@keyframes heave { 0%, 100% { transform: rotate(3deg); } 45% { transform: rotate(13deg); } }
+.pulling .beaver-jaw, .pulling .beaver-tail { animation: none; }
+.pulling .beaver-jaw { transform: scaleY(.35); }
+.cab { animation: engine .16s ease-in-out infinite alternate; }
+.beacon { animation: beacon .7s steps(2, jump-none) infinite; }
+@keyframes engine { to { transform: translateY(.6px); } }
+@keyframes beacon { from { fill: #ffd36b; } to { fill: #b85c00; } }
