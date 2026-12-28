@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { COFFEE_SVG } from './worker'
+import { COFFEE_ART } from './worker'
 
 const ICONS = {
   sites: 'M3 11 12 4l9 7M6 9v11h12V9M10 20v-6h4v6',
@@ -24,7 +24,7 @@ export const Icon = ({ name }: { name: IconName }) => (
 /** Бобърът пие кафе, докато се чака. */
 export const Working = ({ children }: { children: ReactNode }) => (
   <div className="working" role="status">
-    <span className="coffee" dangerouslySetInnerHTML={{ __html: COFFEE_SVG }} />
+    <span className="coffee" dangerouslySetInnerHTML={{ __html: COFFEE_ART }} />
     <span>{children}</span>
   </div>
 )

@@ -225,8 +225,6 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 .piece > * { margin: 0 !important; padding: 0 !important; border: 0 !important; display: block !important; width: 100%; height: 100%; max-width: none; }
 .piece > * > * { margin: 0 !important; width: 100%; height: 100%; }
 .working { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.coffee { flex: none; width: 76px; }
-.coffee svg { display: block; width: 100%; overflow: visible; }
 @media (min-width: 640px) { nav a { font-size: .9rem; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .undo {
@@ -238,29 +236,31 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 @media (min-width: 640px) { .undo { bottom: 20px; } }
 /* Да не остава бутон под лентата „Върни“. */
 main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
-.beaver-tail { animation: tap .7s ease-in-out infinite alternate; transform-origin: 42px 117px; }
-@keyframes tap { to { transform: rotate(-7deg); } }
-.coffee .beaver-eye { animation: blink 4s infinite; transform-origin: 75px 33px; }
-.coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 47px 74px; }
-.coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 84px 87px; }
 .coffee-steam { animation: steam 2s ease-in-out infinite alternate; }
 @keyframes sip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-20deg); } }
 @keyframes tip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-14deg); } }
-@keyframes blink { 0%, 12%, 18%, 46%, 72%, 100% { transform: none; } 15%, 50%, 68% { transform: scaleY(.15); } }
 @keyframes steam { from { opacity: .2; transform: translateY(3px); } to { opacity: .8; transform: translateY(-2px); } }
 .pulling { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .pulling div { position: absolute; }
-.pulling svg { display: block; width: 100%; overflow: visible; }
-.pulling .beaver-tail { animation: none; }
 .cab { animation: engine .16s ease-in-out infinite alternate; }
-.beacon { animation: beacon .7s steps(2, jump-none) infinite; }
 @keyframes engine { to { transform: translateY(.6px); } }
-@keyframes beacon { from { fill: #ffd36b; } to { fill: #b85c00; } }
-.beaver-jaw { transform: scaleY(.35); transform-origin: 80px 56px; }
 .demolition i { position: absolute; opacity: 0; }
 .driller { position: absolute; left: 0; }
-.driller svg { display: block; width: 100%; overflow: visible; }
 .drill { animation: drill 64ms linear infinite alternate; }
-.driller-body { animation: shake 90ms linear infinite alternate; transform-origin: 50px 126px; }
 @keyframes drill { from { transform: translateY(-1px); } to { transform: translateY(2.5px); } }
 @keyframes shake { from { transform: rotate(3deg); } to { transform: translateY(.8px) rotate(4.500deg); } }
+/* Рисунките: всяка част е отделен слой, който само се мести, без да се рисува наново. */
+.coffee { position: relative; flex: none; width: 76px; }
+:is(.coffee, .pulling, .driller) img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+:is(.coffee, .pulling div, .driller) > img:first-child { position: static; height: auto; }
+.coffee span { position: absolute; inset: 0; }
+.cab, .wheel, .forks, .drill, .driller-body, .coffee-arm, .coffee-cup { will-change: transform; }
+.beacon, .coffee-steam { will-change: opacity; }
+.wheel.front { transform-origin: 44.09% 86.18%; }
+.wheel.back { transform-origin: 83.18% 88.16%; }
+.beacon { animation: beacon .7s steps(2, jump-none) infinite; }
+@keyframes beacon { to { opacity: 0; } }
+.driller-body { animation: shake 90ms linear infinite alternate; transform-origin: 33.3% 90%; }
+.coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 42.7% 56.9%; }
+.coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 76.4% 66.9%; }
+.note.actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

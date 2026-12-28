@@ -5,7 +5,7 @@ import { formatMoney, formatQty } from '../domain/number'
 import { MATERIAL_UNITS, PACKS, SIZE_UNITS, type Material, type MessageLang, type QuoteLine } from '../domain/types'
 import { useT } from '../i18n'
 import { MaterialDictation } from './Dictation'
-import { build } from './build'
+import { build, buildOnce } from './build'
 import { removeItem } from './remove'
 import { Decimal, Field, Text, useUnit } from './common'
 
@@ -66,7 +66,7 @@ export function Materials({ line, lang, onChange }: {
   const set = (next: Material[]) => onChange({ materials: next })
   const add = (value: string) => {
     const found = known[Number(value)]
-    void build('.material', () => set([...materials, {
+    void buildOnce('.material', () => set([...materials, {
       ...(value !== 'other' && found ? found : { nameBg: '', nameEs: '', nameCa: '', unit: 'ud', price: null, size: null, sizeUnit: 'm2' }),
       id: newId(), qty: null,
     }]))

@@ -153,6 +153,20 @@ export const deleteSite = (id: string) =>
     if (site) await dropBlankClient(site.clientId)
   })
 
+/** Обекти без нито едно въведено нещо, например от случайно натиснат бутон. */
+export const emptySites = () =>
+  db.transaction('r', db.tables, async () => {
+    const blank = await db.sites.filter((s) => isBlank(s.client) && !s.address.trim() && !s.notes.trim() && !s.rooms.length
+      && !s.startDate && !s.endDate && !s.done && !s.priority && !s.workerIds?.length).toArray()
+    const used = new Set<string>()
+    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts])
+      for (const s of blank) if (await table.where('siteId').equals(s.id).count()) used.add(s.id)
+    return blank.map((s) => s.id).filter((id) => !used.has(id))
+  })
+
+export const deleteSites = (ids: string[]) =>
+  db.transaction('rw', db.tables, async () => { for (const id of ids) await deleteSite(id) })
+
 /** Броячът се пази отделно, за да не се повтори номер след изтрита оферта. */
 export const createQuote = (siteId: string) =>
   db.transaction('rw', db.quotes, db.settings, async () => {
