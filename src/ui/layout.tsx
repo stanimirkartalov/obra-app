@@ -21,7 +21,7 @@ export const Icon = ({ name }: { name: IconName }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
 )
 
-/** Човечето пие кафе, докато се чака. */
+/** Бобърът пие кафе, докато се чака. */
 export const Working = ({ children }: { children: ReactNode }) => (
   <div className="working" role="status">
     <span className="coffee" dangerouslySetInnerHTML={{ __html: COFFEE_SVG }} />

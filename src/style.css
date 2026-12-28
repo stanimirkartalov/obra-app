@@ -226,16 +226,6 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 .working { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .coffee { flex: none; width: 76px; }
 .coffee svg { display: block; width: 100%; overflow: visible; }
-.coffee-arm { animation: sip 3.6s ease-in-out infinite; transform-origin: 37px 55px; }
-.coffee-cup { animation: tip 3.6s ease-in-out infinite; transform-origin: 71px 69px; }
-.coffee-head { animation: nod 3.6s ease-in-out infinite; transform-origin: 42px 46px; }
-.coffee-eye { animation: blink 3.6s infinite; transform-origin: 51px 30px; }
-.coffee-steam { animation: steam 1.8s ease-in-out infinite alternate; }
-@keyframes sip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-34deg) scale(.7); } }
-@keyframes tip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(4deg) scale(1.35); } }
-@keyframes nod { 0%, 38%, 80%, 100% { transform: none; } 50%, 68% { transform: rotate(-9deg); } }
-@keyframes blink { 0%, 46%, 72%, 100% { transform: none; } 50%, 68% { transform: scaleY(.25); } }
-@keyframes steam { from { opacity: .25; transform: translateY(3px); } to { opacity: 1; transform: translateY(-2px); } }
 @media (min-width: 640px) { nav a { font-size: .9rem; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .undo {
@@ -267,3 +257,12 @@ body:has(.undo) .building { bottom: calc(166px + env(safe-area-inset-bottom)); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes chew { from { transform: scaleY(.35); } to { transform: none; } }
 @keyframes tap { to { transform: rotate(-7deg); } }
+.coffee .beaver-jaw { animation: none; transform: scaleY(.35); }
+.coffee .beaver-eye { animation: blink 4s infinite; transform-origin: 66px 41px; }
+.coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 42px 84px; }
+.coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 78px 93px; }
+.coffee-steam { animation: steam 2s ease-in-out infinite alternate; }
+@keyframes sip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-20deg); } }
+@keyframes tip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-14deg); } }
+@keyframes blink { 0%, 12%, 18%, 46%, 72%, 100% { transform: none; } 15%, 50%, 68% { transform: scaleY(.15); } }
+@keyframes steam { from { opacity: .2; transform: translateY(3px); } to { opacity: .8; transform: translateY(-2px); } }
