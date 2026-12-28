@@ -6,6 +6,8 @@ import { db } from './db'
 import { LangContext, useT, type Key } from './i18n'
 import { ClientList, ClientScreen, NewSite } from './ui/Clients'
 import { Icon, type IconName } from './ui/layout'
+import { lastDeleted, revision, UNDO_MS } from './ui/remove'
+import { useStore } from './store'
 import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
@@ -38,9 +40,27 @@ function Screen({ route, id }: { route: string; id: string }) {
   return <SiteList />
 }
 
+function UndoBar() {
+  const t = useT()
+  const last = useStore(lastDeleted)
+  useEffect(() => {
+    if (!last) return
+    const timer = setTimeout(() => lastDeleted.set(null), UNDO_MS)
+    return () => clearTimeout(timer)
+  }, [last])
+  if (!last) return null
+  return (
+    <div className="undo" role="status">
+      <span>{t('deleted')}: <strong>{last.name}</strong></span>
+      <button className="primary" onClick={() => void last.restore()}>{t('undo')}</button>
+    </div>
+  )
+}
+
 function Shell() {
   const t = useT()
   const hash = useHash()
+  const version = useStore(revision)
   const [, route = '', id = ''] = hash.split('/')
   const [failed, setFailed] = useState(false)
   const [applyUpdate, setApplyUpdate] = useState<null | (() => void)>(null)
@@ -78,8 +98,9 @@ function Shell() {
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
         {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
-        <div className="screen" key={hash}><Screen route={route} id={id} /></div>
+        <div className="screen" key={`${hash} ${version}`}><Screen route={route} id={id} /></div>
       </main>
+      <UndoBar />
     </>
   )
 }

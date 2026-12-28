@@ -7,7 +7,7 @@ import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import type { Client, ClientRecord, Quote, Site } from '../domain/types'
 import { useT } from '../i18n'
 import { Loading, Text, useRecord } from './common'
-import { demolish } from './demolish'
+import { removeItem } from './remove'
 import { Fold, Hero, Icon } from './layout'
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
@@ -153,9 +153,10 @@ export function ClientScreen({ id }: { id: string }) {
         <p className="muted">{t('clientDataHint')}</p>
       </Fold>
       {sites.length === 0 && (
-        <button className="link danger" onClick={() => {
-          if (confirm(t('confirmDelete'))) demolish(null, async () => { await deleteClient(id); location.hash = '#/clients' })
-        }}>{t('deleteClient')}</button>
+        <button className="link danger" onClick={() => removeItem({
+          question: t('confirmDelete'), name: `${t('client')}: ${client.name || t('unnamed')}`, from: null,
+          remove: async () => { await deleteClient(id); location.hash = '#/clients' },
+        })}>{t('deleteClient')}</button>
       )}
     </>
   )

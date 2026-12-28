@@ -233,3 +233,12 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 .working .digger { flex: none; width: 60px; }
 @media (min-width: 640px) { nav a { font-size: .9rem; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+.undo {
+  position: fixed; z-index: 5; inset: auto 12px calc(76px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; padding: 10px 10px 10px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 14px; background: #17212b; color: #fff; box-shadow: 0 6px 20px #0006; animation: rise .3s ease-out;
+}
+.undo span { min-width: 0; overflow-wrap: anywhere; }
+.undo button { flex: none; }
+@media (min-width: 640px) { .undo { bottom: 20px; } }
+/* Да не остава бутон под лентата „Върни“. */
+main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }

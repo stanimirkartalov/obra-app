@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId } from '../db'
+import { db, newId, restoreLine } from '../db'
 import { materialsReady } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
 import { formatDate, lineName, lineTotals, quoteDescription, missingFields, quoteTotals, type MissingField } from '../domain/quote'
@@ -10,7 +10,7 @@ import { useT, type Key } from '../i18n'
 import { AiError, getAi, type AiErrorCode } from '../ai'
 import { catalanName } from '../domain/samplePrices'
 import { LineDictation } from './Dictation'
-import { demolish } from './demolish'
+import { lastDeleted, removeItem } from './remove'
 import { Fold, Hero, Working } from './layout'
 import { Materials } from './Materials'
 import { AiErrorNote } from './Visit'
@@ -294,6 +294,7 @@ export function QuoteScreen({ id }: { id: string }) {
   const approve = () => {
     const over = quoteTotals(quote.lines, quote.vatRate).overMaterialLimit
     if (quote.vatRate === 10 && over && !confirm(t('confirmApprove10'))) return
+    lastDeleted.set(null)
     update({ approved: { at: new Date().toISOString(), company, client, address } })
     scrollTo(0, 0)
   }
@@ -325,11 +326,14 @@ export function QuoteScreen({ id }: { id: string }) {
           <section>
             <h2>{t('lines')}</h2>
             <DetailedCheck quote={quote} onChange={(detailed) => update({ detailed })} />
-            {quote.lines.map((line) => (
+            {quote.lines.map((line, i) => (
               <LineCard key={line.id} line={line} lang={lang} detailed={!!quote.detailed} rooms={site.rooms}
                 onChange={(p) => update((now) => ({ lines: now.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) }))}
-                onDelete={(from) => confirm(t('confirmDelete')) &&
-                  demolish(from, () => update((now) => ({ lines: now.lines.filter((l) => l.id !== line.id) })))} />
+                onDelete={(from) => removeItem({
+                  question: t('confirmDelete'), name: line.nameBg || line.nameEs || t('customLine'), from,
+                  remove: () => update((now) => ({ lines: now.lines.filter((l) => l.id !== line.id) })),
+                  restore: () => restoreLine(id, line, i),
+                })} />
             ))}
             <LineDictation rooms={site.rooms} onAdd={(added) => update((now) => ({ lines: [...now.lines, ...added] }))} />
             {picking ? (
@@ -354,10 +358,10 @@ export function QuoteScreen({ id }: { id: string }) {
             </div>
           )}
           <button className="primary wide" disabled={missing.length > 0} onClick={approve}>{t('approve')}</button>
-          <button className="link danger" onClick={() => {
-            if (!confirm(t('confirmDelete'))) return
-            demolish(null, async () => { await db.quotes.delete(id); location.hash = `#/site/${site.id}` })
-          }}>{t('delete')}: {quote.number}</button>
+          <button className="link danger" onClick={() => removeItem({
+            question: t('confirmDelete'), name: `${t('quote')} ${quote.number}, ${client.name || t('unnamed')}`, from: null,
+            remove: async () => { await db.quotes.delete(id); location.hash = `#/site/${site.id}` },
+          })}>{t('delete')}: {quote.number}</button>
         </>
       )}
     </>
