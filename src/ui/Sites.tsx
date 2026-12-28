@@ -13,6 +13,7 @@ import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
 import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
+import { build } from './build'
 import { removeItem } from './remove'
 import { Fold, Hero } from './layout'
 import { Recordings } from './Visit'
@@ -62,7 +63,8 @@ export function SiteList() {
         <h1>{t('sites')}</h1>
         <button className="primary" onClick={async () => {
           const known = await db.clients.filter((c) => !isBlank(c)).count()
-          location.hash = known ? '#/new' : `#/site/${await createSite()}`
+          if (known) location.hash = '#/new'
+          else await build('.hero', async () => { location.hash = `#/site/${await createSite()}` })
         }}>
           {t('newSite')}
         </button>
@@ -237,7 +239,7 @@ export function SiteScreen({ id }: { id: string }) {
       </Fold>
       <Fold icon="rooms" title={t('rooms')}
         summary={site.rooms.length ? `${site.rooms.length}${area > 0 ? ` · ${t('totalArea')} ${formatQty(area)} ${unit('m2')}` : ''}` : ''}>
-        <RoomDictation rooms={site.rooms} onAdd={(changes) => update((now) => ({ rooms: applyRooms(now.rooms, changes) }))} />
+        <RoomDictation rooms={site.rooms} onAdd={(changes) => build('.fold.small', () => update((now) => ({ rooms: applyRooms(now.rooms, changes) })))} />
         {site.rooms.map((room, i) => (
           <Fold small key={room.id} open={!room.area} title={`${t(room.kind)}${room.name && ` (${room.name})`}`}
             summary={room.area ? `${formatQty(room.area)} ${unit('m2')}` : t('noArea')}>
@@ -265,10 +267,10 @@ export function SiteScreen({ id }: { id: string }) {
             </button>
           </Fold>
         ))}
-        <button onClick={() => update({
+        <button onClick={() => build('.fold.small', () => update({
           rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
             height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
-        })}>{t('addRoom')}</button>
+        }))}>{t('addRoom')}</button>
       </Fold>
       <Photos siteId={id} />
       <Recordings siteId={id} />
@@ -284,7 +286,7 @@ export function SiteScreen({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-        <button className="primary" onClick={async () => { location.hash = `#/quote/${await createQuote(id)}` }}>{t('newQuote')}</button>
+        <button className="primary" onClick={() => build('.hero', async () => { location.hash = `#/quote/${await createQuote(id)}` })}>{t('newQuote')}</button>
       </Fold>
       <button className="link danger" onClick={() => removeItem({
         question: t('confirmDeleteSite'), name: [client.name || t('unnamed'), site.address].filter(Boolean).join(', '), from: null,
