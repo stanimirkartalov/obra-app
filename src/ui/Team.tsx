@@ -17,7 +17,7 @@ function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; on
       e.preventDefault()
       if (!name) return
       const save = async () => { await db.workers.put({ ...draft, name }); onClose() }
-      await (isNew ? build(save) : save())
+      await (isNew ? build('.worker', save) : save())
     }}>
       <div className="grid">
         <Text label={t('name')} value={draft.name} onChange={(v) => set({ name: v })} />

@@ -237,32 +237,29 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 @media (min-width: 640px) { .undo { bottom: 20px; } }
 /* Да не остава бутон под лентата „Върни“. */
 main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
-.building {
-  position: fixed; z-index: 6; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); width: 176px; margin-left: -88px; padding: 8px 12px 10px;
-  height: 72px; overflow: hidden; border-radius: 22px; background: #ffffffd9; backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 10px 30px #17212b2e, inset 0 0 0 1px #fff; pointer-events: none;
-}
-body:has(.undo) .building { bottom: calc(166px + env(safe-area-inset-bottom)); }
-@media (min-width: 640px) { .building { bottom: 20px; } body:has(.undo) .building { bottom: 100px; } }
-.wall { position: absolute; left: 12px; bottom: 9px; width: 104px; height: 36px; }
-.wall i { position: absolute; border-radius: 3px; background: linear-gradient(135deg, #f0924a, #d2601a); }
 .demolition i { position: absolute; width: 6px; height: 6px; border-radius: 50%; }
 .beaver { position: absolute; left: 0; top: 0; width: 96px; }
-.building .beaver { left: 14px; top: auto; bottom: 7px; width: 46px; }
 .beaver svg { display: block; width: 100%; overflow: visible; }
 .beaver.rolling .stand, .beaver:not(.rolling) .ball { display: none; }
 .ball { animation: spin .5s linear infinite; transform-origin: 55px 88px; }
-.beaver-jaw { animation: chew 210ms ease-in-out infinite alternate; transform-origin: 66px 64px; }
-.building .beaver-jaw { animation: none; transform: scaleY(.35); }
-.beaver-tail { animation: tap .7s ease-in-out infinite alternate; transform-origin: 30px 112px; }
+.beaver-jaw { animation: chew 210ms ease-in-out infinite alternate; transform-origin: 80px 56px; }
+.beaver-tail { animation: tap .7s ease-in-out infinite alternate; transform-origin: 42px 117px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes chew { from { transform: scaleY(.35); } to { transform: none; } }
 @keyframes tap { to { transform: rotate(-7deg); } }
 .coffee .beaver-jaw { animation: none; transform: scaleY(.35); }
-.coffee .beaver-eye { animation: blink 4s infinite; transform-origin: 66px 41px; }
-.coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 42px 84px; }
-.coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 78px 93px; }
+.coffee .beaver-eye { animation: blink 4s infinite; transform-origin: 75px 33px; }
+.coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 47px 74px; }
+.coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 84px 87px; }
 .coffee-steam { animation: steam 2s ease-in-out infinite alternate; }
 @keyframes sip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-20deg); } }
 @keyframes tip { 0%, 30%, 85%, 100% { transform: none; } 48%, 68% { transform: rotate(-14deg); } }
 @keyframes blink { 0%, 12%, 18%, 46%, 72%, 100% { transform: none; } 15%, 50%, 68% { transform: scaleY(.15); } }
 @keyframes steam { from { opacity: .2; transform: translateY(3px); } to { opacity: .8; transform: translateY(-2px); } }
+.pulling { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.pulling div { position: absolute; }
+.pulling svg { display: block; width: 100%; overflow: visible; }
+.puller { animation: heave .575s cubic-bezier(.45,0,.25,1) infinite; transform-origin: 50px 126px; }
+.puller .beaver-jaw { animation: none; transform: scaleY(.35); }
+/* Един наклон на едно дърпане (PULL_MS / TUGS в build.ts). */
+@keyframes heave { 0%, 100% { transform: rotate(3deg); } 45% { transform: rotate(13deg); } }

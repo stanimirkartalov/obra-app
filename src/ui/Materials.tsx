@@ -66,7 +66,7 @@ export function Materials({ line, lang, onChange }: {
   const set = (next: Material[]) => onChange({ materials: next })
   const add = (value: string) => {
     const found = known[Number(value)]
-    void build(() => set([...materials, {
+    void build('.material', () => set([...materials, {
       ...(value !== 'other' && found ? found : { nameBg: '', nameEs: '', nameCa: '', unit: 'ud', price: null, size: null, sizeUnit: 'm2' }),
       id: newId(), qty: null,
     }]))
@@ -76,7 +76,7 @@ export function Materials({ line, lang, onChange }: {
   return (
     <div className="materials">
       <h3>{t('materialsUsed')}</h3>
-      <MaterialDictation onAdd={(added) => build(() => set([...materials, ...added]))} />
+      <MaterialDictation onAdd={(added) => build('.material', () => set([...materials, ...added]))} />
       {materials.map((m, i) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
           onChange={(p) => set(materials.map((x) => (x.id === m.id ? { ...x, ...p } : x)))}
