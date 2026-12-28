@@ -156,3 +156,9 @@ label.button { position: relative; }
   .grid { grid-template-columns: 1fr 1fr; }
   .grid.four { grid-template-columns: repeat(4, 1fr); }
 }
+
+.dictation { margin-bottom: 14px; }
+.dictation i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--danger); }
+.dictation .check { margin: 0 0 14px; align-items: flex-start; }
+.dictation small { display: block; }
+.card.dictation .actions { margin-bottom: 0; }

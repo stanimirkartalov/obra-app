@@ -21,6 +21,8 @@ interface Session {
 let session: Session | null = null
 let busy = false
 
+const mimeType = () => ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
+  .find((m) => MediaRecorder.isTypeSupported(m))
 const seconds = (a: Active) => Math.round((Date.now() - a.startedAt) / 1000)
 
 const keepAwake = async () => {
@@ -40,8 +42,6 @@ export async function startRecording(siteId: string): Promise<void> {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     const input = stream
-    const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
-      .find((m) => MediaRecorder.isTypeSupported(m))
     const active: Active = { id: newId(), siteId, startedAt: Date.now() }
     const now = new Date().toISOString()
     await db.recordings.add({ id: active.id, siteId, createdAt: now, consentAt: now, seconds: 0, texts: [] })
@@ -49,7 +49,7 @@ export async function startRecording(siteId: string): Promise<void> {
     const writes: Promise<unknown>[] = []
 
     const startPart = (part: number) => {
-      const recorder = new MediaRecorder(input, { mimeType, audioBitsPerSecond: 32000 })
+      const recorder = new MediaRecorder(input, { mimeType: mimeType(), audioBitsPerSecond: 32000 })
       // Записва се на всеки 5 секунди, за да не се изгуби разговорът, ако приложението бъде затворено.
       recorder.ondataavailable = ({ data }) => {
         if (!data.size) return
@@ -106,4 +106,36 @@ export async function stopRecording(): Promise<void> {
   s.stream.getTracks().forEach((t) => t.stop())
   void s.lock?.release()
   activeRecording.set(null)
+}
+
+const CLIP_MAX_MS = 5 * 60 * 1000
+export interface Clip { stop(): void; cancel(): void }
+
+/** Кратка диктовка само в паметта. onDone се вика при stop, след 5 минути или ако микрофонът прекъсне. */
+export async function recordClip(onDone: (audio: Blob) => void): Promise<Clip> {
+  if (session || busy) throw new Error('recording')
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const release = () => stream.getTracks().forEach((t) => t.stop())
+  try {
+    const recorder = new MediaRecorder(stream, { mimeType: mimeType(), audioBitsPerSecond: 32000 })
+    const parts: Blob[] = []
+    let cancelled = false
+    const stop = () => { if (recorder.state !== 'inactive') recorder.stop() }
+    const timer = setTimeout(stop, CLIP_MAX_MS)
+    const lock = navigator.wakeLock?.request('screen').catch(() => undefined)
+    recorder.ondataavailable = ({ data }) => { if (data.size) parts.push(data) }
+    recorder.onerror = stop
+    recorder.onstop = () => {
+      clearTimeout(timer)
+      release()
+      void lock?.then((l) => l?.release())
+      if (!cancelled) onDone(new Blob(parts, { type: recorder.mimeType }))
+    }
+    stream.getAudioTracks()[0].onended = stop
+    recorder.start(1000)
+    return { stop, cancel: () => { cancelled = true; stop() } }
+  } catch (e) {
+    release()
+    throw e
+  }
 }
