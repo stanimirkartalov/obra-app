@@ -62,6 +62,7 @@ const company = obj({
   signature: png,
   logo: optional(png),
 })
+const settings = obj({ key: oneOf(['main']), lang: oneOf(['bg', 'es']), company, quoteCounter: int, lastBackupAt: str })
 const backup = obj({
   clients: list(obj({ id, name: str, taxId: str, phone: str, email: str, createdAt: str })),
   sites: list(obj({
@@ -97,9 +98,7 @@ const backup = obj({
   })),
   workers: list(obj({ id, name: str, trade: str, phone: str })),
   shifts: list(obj({ id, date: (v) => v !== '' && date(v), workerId: id, siteId: id })),
-  settings: list(obj({
-    key: oneOf(['main']), lang: oneOf(['bg', 'es']), company, quoteCounter: int, lastBackupAt: str,
-  })),
+  settings: list(settings),
   photos: list(obj({
     id, siteId: id, createdAt: str, data: str, type: oneOf(['image/jpeg', 'image/png', 'image/webp']),
   })),
@@ -126,5 +125,26 @@ export function readBackup(text: string): BackupData {
     return { clients, sites, prices, quotes, protocols, workers, shifts, settings, photos }
   } catch {
     throw new BackupError('invalid backup')
+  }
+}
+
+const SETTINGS_FORMAT = 'obra-app-settings'
+
+/** Само настройките: данни на фирмата, лого, подпис и език. За пренасяне на друго устройство. */
+export const createSettingsFile = (settings: Settings): string =>
+  JSON.stringify({ format: SETTINGS_FORMAT, version: 1, settings })
+
+/** Новите настройки за това устройство. Номерата на офертите не се връщат назад, за да не се повторят. */
+export function readSettingsFile(text: string, current: Settings): Settings {
+  try {
+    const raw = JSON.parse(text)
+    if (raw?.format !== SETTINGS_FORMAT || raw.version !== 1 || !settings(raw.settings)) throw new BackupError()
+    const { lang, company: c, quoteCounter } = raw.settings as Settings
+    return {
+      ...current, lang, quoteCounter: Math.max(quoteCounter, current.quoteCounter),
+      company: { name: c.name, taxId: c.taxId, address: c.address, phone: c.phone, email: c.email, signature: c.signature, logo: c.logo ?? '' },
+    }
+  } catch {
+    throw new BackupError('invalid settings')
   }
 }
