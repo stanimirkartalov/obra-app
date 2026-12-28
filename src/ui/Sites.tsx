@@ -3,19 +3,56 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { createQuote, createSite, db, deleteSite, newId } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import { formatMoney, formatQty } from '../domain/number'
-import { ROOM_KINDS, type Photo, type Room, type RoomKind } from '../domain/types'
+import { deadline } from '../domain/deadline'
+import { ROOM_KINDS, type Photo, type Room, type RoomKind, type Site } from '../domain/types'
 import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord } from './common'
 
+/** Днешната дата; обновява се, когато приложението се отвори отново на другия ден. */
+function useToday() {
+  const [today, setToday] = useState(todayIso())
+  useEffect(() => {
+    const refresh = () => setToday(todayIso())
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
+  return today
+}
+
+const siteStart = (site: Site) => site.startDate || todayIso(new Date(site.createdAt))
+
+function useDeadline() {
+  const t = useT()
+  const today = useToday()
+  return (site: Site) => {
+    if (site.done) return { level: 'done', text: t('finished') }
+    if (!site.endDate) return null
+    const d = deadline(siteStart(site), site.endDate, today)
+    if (!d) return null
+    const n = Math.abs(d.daysLeft)
+    const label = d.daysLeft === 0 ? t('dueToday')
+      : d.daysLeft > 0 ? t(n === 1 ? 'dayLeft' : 'daysLeft')
+      : t(n === 1 ? 'dayLate' : 'daysLate')
+    return { level: d.level, text: `${label.replace('{n}', String(n))} · ${t('until')} ${formatDate(site.endDate)}` }
+  }
+}
+
+const isPriority = (site: Site) => !!site.priority && !site.done
+
 export function SiteList() {
   const t = useT()
+  const statusOf = useDeadline()
   const rows = useLiveQuery(async () => {
+    const workers = await db.workers.orderBy('name').toArray()
     const sites = await db.sites.orderBy('createdAt').reverse().toArray()
+    // Приоритетните са най-отгоре; завършените вече не са спешни.
+    sites.sort((a, b) => Number(isPriority(b)) - Number(isPriority(a)))
     return Promise.all(sites.map(async (site) => ({
       site,
+      team: workers.filter((w) => site.workerIds?.includes(w.id)).map((w) => w.name).join(', '),
       photos: await db.photos.where('siteId').equals(site.id).count(),
       quotes: await db.quotes.where('siteId').equals(site.id).count(),
     })))
@@ -29,18 +66,28 @@ export function SiteList() {
         </button>
       </div>
       {rows?.length === 0 && <p className="empty">{t('noSites')}</p>}
-      <ul className="list">
-        {rows?.map(({ site, photos, quotes }) => (
-          <li key={site.id}>
+      <ul className="list sites">
+        {rows?.map(({ site, team, photos, quotes }) => {
+          const status = statusOf(site)
+          return (
+          <li key={site.id} className={status ? `due-${status.level}` : ''}>
             <a href={`#/site/${site.id}`}>
               <strong>{site.client.name || t('unnamed')}</strong>
+              {isPriority(site) && <small className="priority">{t('priority')}</small>}
               <span>{site.address || t('noAddress')}</span>
+              {status && <span className="due">{status.text}</span>}
+              {team && <span>{t('team')}: {team}</span>}
               <small>
                 {formatDate(todayIso(new Date(site.createdAt)))} · {site.rooms.length} {t('roomsN')} · {photos} {t('photosN')} · {quotes} {t('quotesN')}
               </small>
             </a>
+            {!site.done && (
+              <button className="star" aria-pressed={!!site.priority} aria-label={`${t('priority')}: ${site.client.name || t('unnamed')}`}
+                onClick={() => db.sites.update(site.id, { priority: !site.priority })}>{site.priority ? '★' : '☆'}</button>
+            )}
           </li>
-        ))}
+          )
+        })}
       </ul>
     </>
   )
@@ -105,12 +152,16 @@ function Photos({ siteId }: { siteId: string }) {
 export function SiteScreen({ id }: { id: string }) {
   const t = useT()
   const [site, update] = useRecord(db.sites, id)
+  const statusOf = useDeadline()
   const quotes = useLiveQuery(() => db.quotes.where('siteId').equals(id).sortBy('createdAt'), [id])
+  const workers = useLiveQuery(() => db.workers.orderBy('name').toArray())
   if (!site) return <Loading value={site} />
 
   const setClient = (patch: Partial<typeof site.client>) => update({ client: { ...site.client, ...patch } })
   const setRoom = (roomId: string, patch: Partial<Room>) =>
     update({ rooms: site.rooms.map((r) => (r.id === roomId ? { ...r, ...patch } : r)) })
+  const status = statusOf(site)
+  const badDeadline = !!site.endDate && site.endDate < siteStart(site)
   const area = site.rooms.reduce((sum, r) => sum + (r.area ?? 0), 0)
 
   return (
@@ -127,6 +178,37 @@ export function SiteScreen({ id }: { id: string }) {
           <Text label={t('taxId')} value={site.client.taxId} onChange={(taxId) => setClient({ taxId })} />
         </div>
         <Text label={t('notes')} multiline value={site.notes} onChange={(notes) => update({ notes })} />
+      </section>
+      <section>
+        <h2>{t('deadline')}</h2>
+        {status && <p className={`due-${status.level}`}><span className="due">{status.text}</span></p>}
+        <div className="grid">
+          <Text label={t('siteStart')} type="date" value={site.startDate ?? ''} onChange={(startDate) => update({ startDate })} />
+          <Text label={t('siteEnd')} type="date" value={site.endDate ?? ''} onChange={(endDate) => update({ endDate })} />
+        </div>
+        {badDeadline && <p className="error" role="alert">{t('badDeadline')}</p>}
+        <label className="check">
+          <input type="checkbox" checked={!!site.priority} onChange={(e) => update({ priority: e.target.checked })} />
+          <span>{t('priority')}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={!!site.done} onChange={(e) => update({ done: e.target.checked })} />
+          <span>{t('siteDone')}</span>
+        </label>
+        <p className="muted">{t('deadlineHint')}</p>
+      </section>
+      <section>
+        <h2>{t('team')}</h2>
+        {workers?.length === 0 && <p><a href="#/team">{t('goTeam')}</a></p>}
+        {workers?.map((w) => (
+          <label className="check" key={w.id}>
+            <input type="checkbox" checked={!!site.workerIds?.includes(w.id)} onChange={(e) => {
+              const others = (site.workerIds ?? []).filter((x) => x !== w.id)
+              update({ workerIds: e.target.checked ? [...others, w.id] : others })
+            }} />
+            <span>{w.name}{w.trade && <span className="muted"> · {w.trade}</span>}</span>
+          </label>
+        ))}
       </section>
       <section>
         <h2>{t('rooms')}{area > 0 && <span className="muted"> · {t('totalArea')} {formatQty(area)} m²</span>}</h2>

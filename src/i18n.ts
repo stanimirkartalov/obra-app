@@ -55,6 +55,11 @@ const bg = {
   ai: 'Изкуствен интелект (OpenAI)', aiKey: 'API ключ', aiKeySaved: 'Ключът е запазен на това устройство.', aiKeyHelp: 'Пази се само на това устройство и не влиза в резервното копие. Ползвайте отделен ключ с лимит на разходите. Прототипът държи ключа в браузъра, затова го изтрийте, ако давате телефона на друг.',
   checkKey: 'Провери ключа', deleteKey: 'Изтрий ключа', keyOk: 'Ключът работи.', confirmDeleteKey: 'Да изтрия ли ключа от това устройство?',
   ai_noKey: 'Няма въведен API ключ.', ai_key: 'OpenAI не приема ключа или той няма права за нужните модели.', ai_quota: 'Няма кредит в OpenAI или лимитът е достигнат. Опитайте по-късно.', ai_network: 'Няма връзка с OpenAI. Нищо не е изгубено; опитайте пак, когато има интернет.', ai_service: 'OpenAI върна грешка. Нищо не е изгубено; опитайте пак.', ai_refused: 'OpenAI отказа да обработи текста.', ai_empty: 'В записа не е разпозната реч.',
+  team: 'Екип', addWorker: 'Нов работник', trade: 'Специалност', noWorkers: 'Още няма работници. Натиснете „Нов работник“.', notAssigned: 'Не е разпределен.', assignSites: 'Разпредели по обекти', confirmDeleteWorker: 'Да изтрия ли работника? Ще бъде махнат и от обектите.', goTeam: 'Добавете работници в „Екип“.',
+  priority: 'Приоритет',
+  deadline: 'Срок', siteStart: 'Начало', siteEnd: 'Крайна дата', siteDone: 'Обектът е завършен', finished: 'Завършен', until: 'до',
+  badDeadline: 'Крайната дата е преди началото.', deadlineHint: 'Синьо: има време. Жълто: мина половината. Червено: остават 30% или по-малко. Без начало се брои от създаването на обекта.',
+  daysLeft: 'Остават {n} дни', dayLeft: 'Остава 1 ден', dueToday: 'Срокът е днес', daysLate: 'Просрочен с {n} дни', dayLate: 'Просрочен с 1 ден',
 }
 export type Key = keyof typeof bg
 
@@ -113,6 +118,11 @@ const es: Record<Key, string> = {
   ai: 'Inteligencia artificial (OpenAI)', aiKey: 'Clave API', aiKeySaved: 'La clave está guardada en este dispositivo.', aiKeyHelp: 'Se guarda solo en este dispositivo y no entra en la copia de seguridad. Usa una clave aparte con límite de gasto. El prototipo guarda la clave en el navegador: elimínala si dejas el teléfono a otra persona.',
   checkKey: 'Comprobar clave', deleteKey: 'Eliminar clave', keyOk: 'La clave funciona.', confirmDeleteKey: '¿Eliminar la clave de este dispositivo?',
   ai_noKey: 'No hay clave API.', ai_key: 'OpenAI no acepta la clave o no tiene permiso para los modelos necesarios.', ai_quota: 'No hay crédito en OpenAI o se ha alcanzado el límite. Prueba más tarde.', ai_network: 'Sin conexión con OpenAI. No se ha perdido nada; prueba cuando haya internet.', ai_service: 'OpenAI ha devuelto un error. No se ha perdido nada; inténtalo de nuevo.', ai_refused: 'OpenAI se ha negado a procesar el texto.', ai_empty: 'No se ha reconocido voz en la grabación.',
+  team: 'Equipo', addWorker: 'Nuevo trabajador', trade: 'Especialidad', noWorkers: 'Todavía no hay trabajadores. Pulsa «Nuevo trabajador».', notAssigned: 'Sin asignar.', assignSites: 'Asignar a obras', confirmDeleteWorker: '¿Eliminar al trabajador? También se quitará de las obras.', goTeam: 'Añade trabajadores en «Equipo».',
+  priority: 'Prioridad',
+  deadline: 'Plazo', siteStart: 'Inicio', siteEnd: 'Fecha límite', siteDone: 'La obra está terminada', finished: 'Terminada', until: 'hasta el',
+  badDeadline: 'La fecha límite es anterior al inicio.', deadlineHint: 'Azul: hay tiempo. Amarillo: ha pasado la mitad. Rojo: queda el 30 % o menos. Sin inicio, se cuenta desde la creación de la obra.',
+  daysLeft: 'Quedan {n} días', dayLeft: 'Queda 1 día', dueToday: 'El plazo termina hoy', daysLate: '{n} días de retraso', dayLate: '1 día de retraso',
 }
 
 export const dictionaries = { bg, es }
