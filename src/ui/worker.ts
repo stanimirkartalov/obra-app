@@ -68,16 +68,25 @@ const arm = (x: number, y: number) => `<path d="M47 74Q54 ${y + 7} ${x} ${y}" fi
   <path d="M48 72Q55 ${y + 2} ${x - 3} ${y - 3}" fill="none" stroke="#b98c5c" stroke-width="2" stroke-dasharray="3 2.500" stroke-linecap="round" opacity=".7"/>
   <path d="M${x} ${y - 4}l6-1M${x + 1} ${y - 1}l7 0M${x} ${y + 2}l6 2" stroke="#2b1a10" stroke-width="2.600" stroke-linecap="round"/>`
 
-/** Стои (.stand) или е свит на кълбо и се търкаля (.ball). */
-export const BEAVER_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
+/** Къртѝ с къртач при изтриване: .drill се тресе, .driller-body ходи. */
+export const DRILLER_SVG = `<svg viewBox="0 0 150 140" aria-hidden="true">
 ${COLORS}
-<g class="stand">${BODY}${arm(74, 84)}</g>
-<g class="ball">
-  <circle cx="55" cy="90" r="34" fill="url(#bv-fur)" stroke="#68431f" stroke-width="3" stroke-dasharray=".6 .9"/>
-  <g ${HAIR}>${fur(380, 55, 90, 32, 32, (x, y) => (Math.atan2(y - 90, x - 55) * 180) / Math.PI + 80)}</g>
-  <path d="M25 74a34 34 0 0 1 48-13q-20 19-48 13z" fill="url(#bv-hat)"/>
-  <path d="M88 98a34 34 0 0 1-46 23q12-22 46-23z" fill="url(#bv-tail)"/><path d="M88 98a34 34 0 0 1-46 23q12-22 46-23z" fill="url(#bv-scales)"/>
-</g></svg>`
+<defs>
+  <linearGradient id="dr-steel" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#59626b"/><stop offset=".4" stop-color="#e3e8ec"/><stop offset="1" stop-color="#4b535b"/></linearGradient>
+  <linearGradient id="dr-body" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#a9510c"/><stop offset=".4" stop-color="#f9a950"/><stop offset="1" stop-color="#8f430a"/></linearGradient>
+  <linearGradient id="dr-dark" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#14171a"/><stop offset=".4" stop-color="#5b646e"/><stop offset="1" stop-color="#14171a"/></linearGradient>
+</defs>
+<g class="driller-body">${BODY}</g>
+<g class="drill">
+  <path d="M109 108h6v21l-3 9-3-9z" fill="url(#dr-steel)" stroke="#2a3036" stroke-width=".6"/>
+  <path d="M105 101h14v9q0 2-2 2h-10q-2 0-2-2z" fill="url(#dr-dark)"/><path d="M106 105h12M106 108h12" stroke="#14171a" stroke-width="1"/>
+  <path d="M102 72h20q2 0 2 2l-2 27h-20l-2-27q0-2 2-2z" fill="url(#dr-body)" stroke="#6e3407" stroke-width=".7"/>
+  <path d="M103 90h18M103 94h18" stroke="#1b1e22" stroke-width="1.800" opacity=".7"/><path d="M107 78h10v7h-10z" fill="#1b1e22"/><path d="M109 80.500h6M109 82.500h4" stroke="#f5c518" stroke-width=".9"/>
+  <path d="M106 64h12v8h-12z" fill="url(#dr-dark)"/>
+  <path d="M95 74v-4q0-3 3-3h28q3 0 3 3v4" fill="none" stroke="#2a3036" stroke-width="3.500"/>
+  <path d="M88 75h14M122 75h14" stroke="#14171a" stroke-width="6.500" stroke-linecap="round"/><path d="M89 74h11M124 74h11" stroke="#59626b" stroke-width="1.200" stroke-linecap="round"/>
+</g>
+<g class="drill">${arm(90, 76)}</g></svg>`
 
 /** Пие кафе, докато се чака (.coffee). */
 export const COFFEE_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
