@@ -3,7 +3,7 @@ import type { BackupData } from './domain/backup'
 import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Client, type ClientRecord, type Photo, type PriceItem, type Protocol, type Quote, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
+import { emptyCompany, type AudioChunk, type Client, type ClientRecord, type Material, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -168,6 +168,41 @@ export const createQuote = (siteId: string) =>
     })
     return id
   })
+
+/** Изпълнява изтриване и връща функция, която възстановява всички изтрити редове. */
+export async function collectDeleted(remove: () => unknown): Promise<() => Promise<void>> {
+  const rows: [string, unknown][] = []
+  const hooks = db.tables.map((table) => {
+    const hook = (_key: unknown, row: unknown) => { rows.push([table.name, row]) }
+    table.hook('deleting', hook)
+    return () => table.hook('deleting').unsubscribe(hook)
+  })
+  try {
+    await remove()
+  } finally {
+    hooks.forEach((off) => off())
+  }
+  return () => db.transaction('rw', db.tables, async () => {
+    for (const [table, row] of rows) await db.table(table).put(row)
+  })
+}
+
+const insert = <T extends { id: string }>(list: T[], item: T, index: number) =>
+  list.some((x) => x.id === item.id) ? list : list.toSpliced(index, 0, item)
+
+export const restoreRoom = (siteId: string, room: Room, index: number) =>
+  db.sites.where('id').equals(siteId).modify((s) => { s.rooms = insert(s.rooms, room, index) })
+
+export const restoreLine = (quoteId: string, line: QuoteLine, index: number) =>
+  db.quotes.where('id').equals(quoteId).modify((q) => { if (!q.approved) q.lines = insert(q.lines, line, index) })
+
+export const restoreMaterial = (lineId: string, material: Material, index: number) =>
+  db.quotes.filter((q) => !q.approved && q.lines.some((l) => l.id === lineId)).modify((q) => {
+    q.lines = q.lines.map((l) => (l.id === lineId ? { ...l, materials: insert(l.materials ?? [], material, index) } : l))
+  })
+
+export const restoreAssigned = (workerId: string, siteIds: string[]) =>
+  db.transaction('rw', db.sites, async () => { for (const id of siteIds) await setAssigned(id, workerId, true) })
 
 /** Без аудиото: то е временно и се изтрива след протокола. */
 export const readAll = (): Promise<BackupData> =>

@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId } from '../db'
+import { db, newId, restoreMaterial } from '../db'
 import { knownMaterials, lineMaterials, materialCost, packsFor, priceFromList } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
 import { MATERIAL_UNITS, PACKS, SIZE_UNITS, type Material, type MessageLang, type QuoteLine } from '../domain/types'
 import { useT } from '../i18n'
 import { MaterialDictation } from './Dictation'
-import { demolish } from './demolish'
+import { removeItem } from './remove'
 import { Decimal, Field, Text, useUnit } from './common'
 
 function MaterialCard({ material: m, line, lang, onChange, onDelete }: {
@@ -76,10 +76,13 @@ export function Materials({ line, lang, onChange }: {
     <div className="materials">
       <h3>{t('materialsUsed')}</h3>
       <MaterialDictation onAdd={(added) => set([...materials, ...added])} />
-      {materials.map((m) => (
+      {materials.map((m, i) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
           onChange={(p) => set(materials.map((x) => (x.id === m.id ? { ...x, ...p } : x)))}
-          onDelete={(from) => confirm(t('confirmDelete')) && demolish(from, () => set(materials.filter((x) => x.id !== m.id)))} />
+          onDelete={(from) => removeItem({
+            question: t('confirmDelete'), name: m.nameBg || m.nameEs || t('otherMaterial'), from,
+            remove: () => set(materials.filter((x) => x.id !== m.id)), restore: () => restoreMaterial(line.id, m, i),
+          })} />
       ))}
       <Field label={t('addMaterial')}>
         {(id) => (

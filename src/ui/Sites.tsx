@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { assignClient, createQuote, createSite, db, deleteSite, newId, updateClient } from '../db'
+import { assignClient, createQuote, createSite, db, deleteSite, newId, restoreRoom, updateClient } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import { formatMoney, formatQty } from '../domain/number'
 import { isBlank } from '../domain/clients'
@@ -13,7 +13,7 @@ import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
 import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
-import { demolish } from './demolish'
+import { removeItem } from './remove'
 import { Fold, Hero } from './layout'
 import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday, useUnit } from './common'
@@ -143,7 +143,10 @@ function Photos({ siteId }: { siteId: string }) {
           <PhotoImage photo={open} alt={t('photo')} />
           <div className="actions">
             <button autoFocus onClick={() => setOpenId('')}>{t('close')}</button>
-            <button className="danger" onClick={(e) => confirm(t('confirmDelete')) && demolish(e.currentTarget.closest('.viewer')!.querySelector('img'), () => db.photos.delete(open.id))}>{t('delete')}</button>
+            <button className="danger" onClick={(e) => removeItem({
+              question: t('confirmDelete'), name: `${t('photo')} ${photos!.indexOf(open) + 1}`,
+              from: e.currentTarget.closest('.viewer')!.querySelector('img'), remove: () => db.photos.delete(open.id),
+            })}>{t('delete')}</button>
           </div>
         </div>
       )}
@@ -235,7 +238,7 @@ export function SiteScreen({ id }: { id: string }) {
       <Fold icon="rooms" title={t('rooms')}
         summary={site.rooms.length ? `${site.rooms.length}${area > 0 ? ` · ${t('totalArea')} ${formatQty(area)} ${unit('m2')}` : ''}` : ''}>
         <RoomDictation rooms={site.rooms} onAdd={(changes) => update((now) => ({ rooms: applyRooms(now.rooms, changes) }))} />
-        {site.rooms.map((room) => (
+        {site.rooms.map((room, i) => (
           <Fold small key={room.id} open={!room.area} title={`${t(room.kind)}${room.name && ` (${room.name})`}`}
             summary={room.area ? `${formatQty(room.area)} ${unit('m2')}` : t('noArea')}>
             <div className="grid">
@@ -252,8 +255,12 @@ export function SiteScreen({ id }: { id: string }) {
               <Text label={t('roomName')} value={room.name} onChange={(name) => setRoom(room.id, { name })} />
               <Text label={t('notes')} value={room.notes} onChange={(notes) => setRoom(room.id, { notes })} />
             </div>
-            <button className="link danger" onClick={(e) => confirm(t('confirmDelete')) &&
-              demolish(e.currentTarget, () => update((now) => ({ rooms: now.rooms.filter((r) => r.id !== room.id) })))}>
+            <button className="link danger" onClick={(e) => removeItem({
+              question: t('confirmDelete'), from: e.currentTarget,
+              name: `${t(room.kind)}${room.name && ` (${room.name})`}${room.area ? ` · ${formatQty(room.area)} ${unit('m2')}` : ''}`,
+              remove: () => update((now) => ({ rooms: now.rooms.filter((r) => r.id !== room.id) })),
+              restore: () => restoreRoom(id, room, i),
+            })}>
               {t('delete')}
             </button>
           </Fold>
@@ -279,11 +286,14 @@ export function SiteScreen({ id }: { id: string }) {
         </ul>
         <button className="primary" onClick={async () => { location.hash = `#/quote/${await createQuote(id)}` }}>{t('newQuote')}</button>
       </Fold>
-      <button className="link danger" onClick={async () => {
-        if (!confirm(t('confirmDeleteSite'))) return
-        if (activeRecording.get()?.siteId === id) await stopRecording()
-        demolish(null, async () => { await deleteSite(id); location.hash = '#/' })
-      }}>{t('deleteSite')}</button>
+      <button className="link danger" onClick={() => removeItem({
+        question: t('confirmDeleteSite'), name: [client.name || t('unnamed'), site.address].filter(Boolean).join(', '), from: null,
+        remove: async () => {
+          if (activeRecording.get()?.siteId === id) await stopRecording()
+          await deleteSite(id)
+          location.hash = '#/'
+        },
+      })}>{t('deleteSite')}</button>
     </>
   )
 }

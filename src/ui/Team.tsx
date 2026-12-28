@@ -1,7 +1,7 @@
-import { demolish } from './demolish'
+import { removeItem } from './remove'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, deleteWorker, newId, setAssigned } from '../db'
+import { db, deleteWorker, newId, setAssigned, restoreAssigned } from '../db'
 import type { Worker } from '../domain/types'
 import { useT } from '../i18n'
 import { TeamTabs, Text } from './common'
@@ -28,8 +28,16 @@ function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; on
         <button type="button" onClick={onClose}>{t('cancel')}</button>
         {!isNew && (
           <button type="button" className="danger" onClick={(e) => {
-            if (!confirm(t('confirmDeleteWorker'))) return
-            demolish(e.currentTarget, async () => { await deleteWorker(worker.id); onClose() })
+            let siteIds: string[] = []
+            removeItem({
+              question: t('confirmDeleteWorker'), name: worker.name, from: e.currentTarget,
+              remove: async () => {
+                siteIds = (await db.sites.filter((s) => !!s.workerIds?.includes(worker.id)).toArray()).map((s) => s.id)
+                await deleteWorker(worker.id)
+                onClose()
+              },
+              restore: () => restoreAssigned(worker.id, siteIds),
+            })
           }}>{t('delete')}</button>
         )}
       </div>

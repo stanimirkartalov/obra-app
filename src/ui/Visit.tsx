@@ -6,7 +6,7 @@ import { formatDate, todayIso } from '../domain/quote'
 import { MESSAGE_LANGS, type MessageLang, type Question } from '../domain/types'
 import { useT } from '../i18n'
 import { jobs, processRecording } from '../process'
-import { demolish } from './demolish'
+import { removeItem } from './remove'
 import { Fold, Working } from './layout'
 import { activeRecording, recorderFailed, startRecording, stopRecording } from '../recorder'
 import { useStore } from '../store'
@@ -86,7 +86,10 @@ export function Recordings({ siteId }: { siteId: string }) {
             {step ? <Working>{t(step)}</Working> : (
               <div className="actions">
                 <button className="primary" onClick={() => make(r.id)}>{t('makeProtocol')}</button>
-                <button className="danger" onClick={(e) => confirm(t('confirmDeleteRecording')) && demolish(e.currentTarget, () => deleteRecording(r.id))}>{t('delete')}</button>
+                <button className="danger" onClick={(e) => removeItem({
+                  question: t('confirmDeleteRecording'), name: `${t('recording')} ${formatDate(todayIso(new Date(r.createdAt)))} · ${formatDuration(r.seconds)}`,
+                  from: e.currentTarget, remove: () => deleteRecording(r.id),
+                })}>{t('delete')}</button>
               </div>
             )}
           </div>
@@ -193,10 +196,10 @@ export function ProtocolScreen({ id }: { id: string }) {
           <button className="danger" onClick={() => confirm(t('confirmDelete')) && update({ transcript: '' })}>{t('deleteTranscript')}</button>
         </details>
       )}
-      <button className="link danger" onClick={() => {
-        if (!confirm(t('confirmDelete'))) return
-        demolish(null, async () => { await db.protocols.delete(id); location.hash = `#/site/${protocol.siteId}` })
-      }}>{t('deleteProtocol')}</button>
+      <button className="link danger" onClick={() => removeItem({
+        question: t('confirmDelete'), name: `${t('protocol')} ${formatDate(todayIso(new Date(protocol.createdAt)))}`, from: null,
+        remove: async () => { await db.protocols.delete(id); location.hash = `#/site/${protocol.siteId}` },
+      })}>{t('deleteProtocol')}</button>
     </>
   )
 }
