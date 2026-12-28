@@ -1,3 +1,4 @@
+import { build } from './build'
 import { removeItem } from './remove'
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -9,7 +10,7 @@ import { useT } from '../i18n'
 import { PriceDictation } from './Dictation'
 import { Decimal, downloadFile, FileButton, Text, UnitSelect, useUnit } from './common'
 
-function Editor({ item, isNew, taken, onClose }: { item: Draft; isNew: boolean; taken: Set<string>; onClose: () => void }) {
+function Editor({ item, isNew, last, taken, onClose }: { item: Draft; isNew: boolean; last: boolean; taken: Set<string>; onClose: () => void }) {
   const t = useT()
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => { form.current?.scrollIntoView({ block: 'nearest' }) }, [])
@@ -22,10 +23,13 @@ function Editor({ item, isNew, taken, onClose }: { item: Draft; isNew: boolean; 
     <form ref={form} className="card" onSubmit={async (e) => {
       e.preventDefault()
       if (!valid) return
-      await db.prices.put({
-        ...draft, code, nameEs: draft.nameEs.trim(), nameBg: draft.nameBg.trim() || draft.nameEs.trim(), material, labor,
-      })
-      onClose()
+      const save = async () => {
+        await db.prices.put({
+          ...draft, code, nameEs: draft.nameEs.trim(), nameBg: draft.nameBg.trim() || draft.nameEs.trim(), material, labor,
+        })
+        onClose()
+      }
+      await (isNew && last ? build('.list li', save) : save())
     }}>
       <div className="grid">
         <Text label={t('code')} value={draft.code} onChange={(v) => set({ code: v })} />
@@ -101,7 +105,7 @@ export function PricesScreen() {
   const apply = async (replace: boolean) => { await importRows(pending!, replace); setPending(null) }
   const isNew = !!editing && !items.some((i) => i.id === editing.id)
   const editor = editing && (
-    <Editor key={editing.id} item={editing} isNew={isNew} onClose={() => setQueue((q) => q.filter((x) => x.id !== editing.id))}
+    <Editor key={editing.id} item={editing} isNew={isNew} last={queue.length === 1} onClose={() => setQueue((q) => q.filter((x) => x.id !== editing.id))}
       taken={new Set(items.filter((i) => i.id !== editing.id).map((i) => i.code))} />
   )
 
@@ -114,9 +118,13 @@ export function PricesScreen() {
         })}>{t('addItem')}</button>
       </div>
       <p className="note">{t('pricesSample')}</p>
-      <PriceDictation onAdd={async (changes) => {
-        const unfinished = await saveDictated(changes, queue)
-        setQueue((q) => [...q, ...unfinished])
+      <PriceDictation onAdd={(changes) => {
+        const save = async () => {
+          const unfinished = await saveDictated(changes, queue)
+          setQueue((q) => [...q, ...unfinished])
+        }
+        // Непълните се отварят веднага и екранът отива при тях.
+        return changes.every(isReady) && !editing ? build('.list li', save) : save()
       }} />
       <div className="actions">
         <FileButton label={t('importCsv')} accept=".csv,text/csv,text/plain" onFiles={read} />

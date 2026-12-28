@@ -5,6 +5,7 @@ import { formatMoney, formatQty } from '../domain/number'
 import { MATERIAL_UNITS, PACKS, SIZE_UNITS, type Material, type MessageLang, type QuoteLine } from '../domain/types'
 import { useT } from '../i18n'
 import { MaterialDictation } from './Dictation'
+import { build } from './build'
 import { removeItem } from './remove'
 import { Decimal, Field, Text, useUnit } from './common'
 
@@ -65,17 +66,17 @@ export function Materials({ line, lang, onChange }: {
   const set = (next: Material[]) => onChange({ materials: next })
   const add = (value: string) => {
     const found = known[Number(value)]
-    set([...materials, {
+    void build('.material', () => set([...materials, {
       ...(value !== 'other' && found ? found : { nameBg: '', nameEs: '', nameCa: '', unit: 'ud', price: null, size: null, sizeUnit: 'm2' }),
       id: newId(), qty: null,
-    }])
+    }]))
   }
   const { listed, rest } = lineMaterials(line)
   const price = priceFromList(line)
   return (
     <div className="materials">
       <h3>{t('materialsUsed')}</h3>
-      <MaterialDictation onAdd={(added) => set([...materials, ...added])} />
+      <MaterialDictation onAdd={(added) => build('.material', () => set([...materials, ...added]))} />
       {materials.map((m, i) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
           onChange={(p) => set(materials.map((x) => (x.id === m.id ? { ...x, ...p } : x)))}

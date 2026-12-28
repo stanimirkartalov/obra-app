@@ -1,3 +1,4 @@
+import { build } from './build'
 import { removeItem } from './remove'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -15,8 +16,8 @@ function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; on
     <form className="card" onSubmit={async (e) => {
       e.preventDefault()
       if (!name) return
-      await db.workers.put({ ...draft, name })
-      onClose()
+      const save = async () => { await db.workers.put({ ...draft, name }); onClose() }
+      await (isNew ? build('.worker', save) : save())
     }}>
       <div className="grid">
         <Text label={t('name')} value={draft.name} onChange={(v) => set({ name: v })} />

@@ -10,6 +10,7 @@ import { useT, type Key } from '../i18n'
 import { AiError, getAi, type AiErrorCode } from '../ai'
 import { catalanName } from '../domain/samplePrices'
 import { LineDictation } from './Dictation'
+import { build } from './build'
 import { lastDeleted, removeItem } from './remove'
 import { Fold, Hero, Working } from './layout'
 import { Materials } from './Materials'
@@ -289,7 +290,7 @@ export function QuoteScreen({ id }: { id: string }) {
   const lang = quote.lang ?? 'es'
   const missing = missingFields(quote, company, client, address)
   const addLine = (line: Omit<QuoteLine, 'id' | 'qty'>) =>
-    update({ lines: [...quote.lines, { ...line, id: newId(), qty: null }] })
+    void build('.fold.small', () => update({ lines: [...quote.lines, { ...line, id: newId(), qty: null }] }))
 
   const approve = () => {
     const over = quoteTotals(quote.lines, quote.vatRate).overMaterialLimit
@@ -335,7 +336,7 @@ export function QuoteScreen({ id }: { id: string }) {
                   restore: () => restoreLine(id, line, i),
                 })} />
             ))}
-            <LineDictation rooms={site.rooms} onAdd={(added) => update((now) => ({ lines: [...now.lines, ...added] }))} />
+            <LineDictation rooms={site.rooms} onAdd={(added) => build('.fold.small', () => update((now) => ({ lines: [...now.lines, ...added] })))} />
             {picking ? (
               <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, nameCa, unit, material, labor }) => {
                 addLine({ nameBg, nameEs, nameCa: catalanName({ nameEs, nameCa }), unit, material, labor })

@@ -7,6 +7,7 @@ import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import type { Client, ClientRecord, Quote, Site } from '../domain/types'
 import { useT } from '../i18n'
 import { Loading, Text, useRecord } from './common'
+import { build } from './build'
 import { removeItem } from './remove'
 import { Fold, Hero, Icon } from './layout'
 
@@ -60,7 +61,7 @@ export function ClientList() {
 
 export function NewSite() {
   const t = useT()
-  const create = async (clientId?: string) => { location.replace(`#/site/${await createSite(clientId)}`) }
+  const create = (clientId?: string) => build('.hero', async () => { location.replace(`#/site/${await createSite(clientId)}`) })
   return (
     <>
       <a className="back" href="#/">‹ {t('sites')}</a>
@@ -126,7 +127,7 @@ export function ClientScreen({ id }: { id: string }) {
       <a className="back" href="#/clients">‹ {t('clients')}</a>
       <Hero eyebrow={t('client')} title={client.name || t('unnamed')} subtitle={client.phone || client.email}>
         <CallButton phone={client.phone} />
-        <button className="primary" onClick={async () => { location.hash = `#/site/${await createSite(id)}` }}>+ {t('newSite')}</button>
+        <button className="primary" onClick={() => build('.hero', async () => { location.hash = `#/site/${await createSite(id)}` })}>+ {t('newSite')}</button>
       </Hero>
       <Fold icon="quotes" title={t('jobsDone')} summary={`${done.length}${done.length ? ` · ${formatMoney(total)}` : ''}`}>
         <Jobs jobs={done} empty={t('noJobsDone')} />
