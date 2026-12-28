@@ -1,4 +1,4 @@
-import { FORKLIFT, FORKLIFT_SVG } from './worker'
+import { FORKLIFT, FORKLIFT_ART } from './worker'
 
 const DRIVE_MS = 2500
 const LOWER_MS = 350
@@ -29,6 +29,28 @@ export async function build(selector: string, add: () => unknown) {
   requestAnimationFrame(look)
 }
 
+let creating = false
+let last = { selector: '', doneAt: 0, freeAt: 0 }
+
+/**
+ * Създаване от бутон: едно натискане прави един запис. Ако телефонът забие, натрупаните натискания
+ * идват накуп, затова се пропуска всяко отпреди края на предишното създаване.
+ */
+export async function buildOnce(selector: string, add: () => unknown) {
+  const tappedAt = window.event?.timeStamp ?? performance.now()
+  if (creating || tappedAt < (selector === last.selector ? last.freeAt : last.doneAt)) return
+  creating = true
+  const screen = location.hash
+  try {
+    await build(selector, add)
+  } finally {
+    creating = false
+    // Докато се отвори новият екран, същият бутон още се вижда; при добавяне в същия екран няма какво да се чака.
+    const doneAt = performance.now()
+    last = { selector, doneAt, freeAt: doneAt + (location.hash === screen ? 0 : 500) }
+  }
+}
+
 function pull(added: HTMLElement[]) {
   stop()
   // На телефон менюто е долу.
@@ -46,7 +68,7 @@ function pull(added: HTMLElement[]) {
   layer.className = 'pulling'
   layer.setAttribute('aria-hidden', 'true')
   const truck = document.createElement('div')
-  truck.innerHTML = FORKLIFT_SVG
+  truck.innerHTML = FORKLIFT_ART
   // Мачтата опира в десния край на блока, а вилиците (на 134 в рисунката) са под долния му ръб.
   const bottom = Math.min(rect.bottom, floor - 18)
   Object.assign(truck.style, {
@@ -70,7 +92,7 @@ function pull(added: HTMLElement[]) {
       { transform: 'none' },
     ], { duration: total })),
     truck.animate([{ transform: `translateX(${-distance}px)`, easing }, { transform: 'none', offset: stopped }, { transform: 'none' }], { duration: total }),
-    truck.querySelector('.forks')!.animate([{ transform: 'none' }, { transform: 'none', offset: stopped }, { transform: `translateY(${LIFT / SCALE}px)` }],
+    truck.querySelector('.forks')!.animate([{ transform: 'none' }, { transform: 'none', offset: stopped }, { transform: `translateY(${LIFT}px)` }],
       { duration: total, fill: 'forwards' }),
     ...wheels.map((w) => w.animate([{ transform: turn(-distance), easing }, { transform: 'none', offset: stopped }, { transform: 'none' }], { duration: total })),
   ]

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { assignClient, createQuote, createSite, db, deleteSite, newId, restoreRoom, updateClient } from '../db'
+import { assignClient, createQuote, createSite, db, deleteSite, deleteSites, emptySites, newId, restoreRoom, updateClient } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import { formatMoney, formatQty } from '../domain/number'
 import { isBlank } from '../domain/clients'
@@ -13,7 +13,7 @@ import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
 import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
-import { build } from './build'
+import { build, buildOnce } from './build'
 import { removeItem } from './remove'
 import { Fold, Hero } from './layout'
 import { Recordings } from './Visit'
@@ -58,6 +58,7 @@ export function SiteList() {
       quotes: await db.quotes.where('siteId').equals(site.id).count(),
     })))
   }, [today])
+  const empty = useLiveQuery(emptySites) ?? []
   return (
     <>
       <div className="title-row">
@@ -65,12 +66,21 @@ export function SiteList() {
         <button className="primary" onClick={async () => {
           const known = await db.clients.filter((c) => !isBlank(c)).count()
           if (known) location.hash = '#/new'
-          else await build('.hero', async () => { location.hash = `#/site/${await createSite()}` })
+          else await buildOnce('.hero', async () => { location.hash = `#/site/${await createSite()}` })
         }}>
           {t('newSite')}
         </button>
       </div>
       {rows?.length === 0 && <p className="empty">{t('noSites')}</p>}
+      {empty.length > 1 && (
+        <div className="note actions">
+          <span>{t('emptySites')}: {empty.length}</span>
+          <button className="danger" onClick={(e) => removeItem({
+            question: t('confirmDelete'), name: `${t('emptySites')}: ${empty.length}`,
+            from: e.currentTarget.parentElement, remove: async () => deleteSites(await emptySites()),
+          })}>{t('deleteEmpty')}</button>
+        </div>
+      )}
       <ul className="list sites">
         {rows?.map(({ site, team, todayTeam, photos, quotes }) => {
           const status = statusOf(site)
@@ -271,7 +281,7 @@ export function SiteScreen({ id }: { id: string }) {
             </button>
           </Fold>
         ))}
-        <button onClick={() => build('.fold.small', () => update({
+        <button onClick={() => buildOnce('.fold.small', () => update({
           rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
             height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
         }))}>{t('addRoom')}</button>
@@ -290,7 +300,7 @@ export function SiteScreen({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-        <button className="primary" onClick={() => build('.hero', async () => { location.hash = `#/quote/${await createQuote(id)}` })}>{t('newQuote')}</button>
+        <button className="primary" onClick={() => buildOnce('.hero', async () => { location.hash = `#/quote/${await createQuote(id)}` })}>{t('newQuote')}</button>
       </Fold>
       <button className="link danger" onClick={() => removeItem({
         question: t('confirmDeleteSite'), name: [client.name || t('unnamed'), site.address].filter(Boolean).join(', '), from: null,

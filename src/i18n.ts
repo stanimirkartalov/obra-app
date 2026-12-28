@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 const bg = {
   sites: 'Обекти', prices: 'Цени', settings: 'Настройки', back: 'Назад', loading: 'Зареждане…',
   notFound: 'Този запис вече го няма.', save: 'Запази', cancel: 'Отказ', delete: 'Изтрий', edit: 'Редактирай', close: 'Затвори',
-  newSite: 'Нов обект', noSites: 'Още няма обекти. Натиснете „Нов обект“, за да започнете оглед.',
+  newSite: 'Нов обект', emptySites: 'Празни обекти', deleteEmpty: 'Изтрий празните', noSites: 'Още няма обекти. Натиснете „Нов обект“, за да започнете оглед.',
   unnamed: 'Без име', noAddress: 'Без адрес', photosN: 'снимки', roomsN: 'помещения', quotesN: 'оферти',
   quoteData: 'Описание и дати', clients: 'Клиенти', searchClient: 'Търси по име, телефон или данъчен номер', noClients: 'Още няма клиенти. Появяват се тук, щом въведете клиент в обект.', finishedN: 'завършени',
   whoIsClient: 'За кого е обектът?', newClient: 'Нов клиент', existingClient: 'Съществуващ клиент', call: 'Обади се', history: 'История', site: 'Обект', clientAndAddress: 'Клиент и адрес', linkClient: 'Избери съществуващ клиент',
@@ -99,7 +99,7 @@ export type Key = keyof typeof bg
 const es: Record<Key, string> = {
   sites: 'Obras', prices: 'Precios', settings: 'Ajustes', back: 'Atrás', loading: 'Cargando…',
   notFound: 'Este registro ya no existe.', save: 'Guardar', cancel: 'Cancelar', delete: 'Eliminar', edit: 'Editar', close: 'Cerrar',
-  newSite: 'Nueva obra', noSites: 'Todavía no hay obras. Pulsa «Nueva obra» para empezar una visita.',
+  newSite: 'Nueva obra', emptySites: 'Obras vacías', deleteEmpty: 'Eliminar las vacías', noSites: 'Todavía no hay obras. Pulsa «Nueva obra» para empezar una visita.',
   unnamed: 'Sin nombre', noAddress: 'Sin dirección', photosN: 'fotos', roomsN: 'estancias', quotesN: 'presupuestos',
   quoteData: 'Descripción y fechas', clients: 'Clientes', searchClient: 'Buscar por nombre, teléfono o NIF', noClients: 'Aún no hay clientes. Aparecen aquí al indicar el cliente en una obra.', finishedN: 'terminadas',
   whoIsClient: '¿Para quién es la obra?', newClient: 'Cliente nuevo', existingClient: 'Cliente existente', call: 'Llamar', history: 'Historial', site: 'Obra', clientAndAddress: 'Cliente y dirección', linkClient: 'Elegir un cliente existente',

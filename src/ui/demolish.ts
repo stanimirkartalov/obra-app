@@ -1,4 +1,4 @@
-import { DRILLER_SVG } from './worker'
+import { DRILLER_ART } from './worker'
 
 const WORK_MS = 2600
 const FALL_MS = 1100
@@ -14,9 +14,11 @@ function copyOf(el: HTMLElement): HTMLElement {
   el.querySelectorAll('img').forEach((img, i) => {
     // Адресът на снимката се освобождава с оригинала, затова се прерисува.
     const canvas = document.createElement('canvas')
-    canvas.width = img.naturalWidth || 1
-    canvas.height = img.naturalHeight || 1
-    canvas.getContext('2d')?.drawImage(img, 0, 0)
+    // Всяко парче носи копие, затова снимката се смалява.
+    const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight, 1))
+    canvas.width = Math.round(img.naturalWidth * scale) || 1
+    canvas.height = Math.round(img.naturalHeight * scale) || 1
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
     copy.querySelectorAll('img, canvas')[i].replaceWith(canvas)
   })
   for (const x of [copy, ...copy.querySelectorAll('[id], [name], [role], [for]')])
@@ -32,7 +34,7 @@ function copyOf(el: HTMLElement): HTMLElement {
  * дори приложението да се затвори по средата, изтритото вече е изтрито.
  */
 export function demolish(from: Element | null, remove: () => unknown) {
-  const el = (from?.closest('.material, .card, .hero, li') ?? document.querySelector('.hero, main h1')) as HTMLElement | null
+  const el = (from?.closest('.material, .card, .hero, .note, li') ?? document.querySelector('.hero, main h1')) as HTMLElement | null
   if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return void remove()
 
   const rect = el.getBoundingClientRect()
@@ -44,12 +46,14 @@ export function demolish(from: Element | null, remove: () => unknown) {
   const height = Math.min(rect.bottom + shift, innerHeight) - top
   const hiddenAbove = top - (rect.top + shift)
 
+  // При няколко изтривания едно след друго се показва само последното.
+  document.querySelectorAll('.demolition').forEach((x) => x.remove())
   const layer = document.createElement('div')
   layer.className = 'demolition'
   layer.setAttribute('aria-hidden', 'true')
   layer.inert = true
-  const cols = Math.min(6, Math.max(3, Math.round(rect.width / 80)))
-  const rows = Math.min(3, Math.max(1, Math.round(height / 90)))
+  const cols = Math.min(5, Math.max(3, Math.round(rect.width / 90)))
+  const rows = Math.min(2, Math.max(1, Math.round(height / 90)))
   // Обща решетка с разместени върхове, за да пасват парчетата едно до друго.
   const points = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: cols + 1 }, (_, c) => {
     const wobble = (edge: boolean, size: number) => (edge ? 0 : (Math.random() - 0.5) * size * 0.6)
@@ -81,7 +85,7 @@ export function demolish(from: Element | null, remove: () => unknown) {
     const out = Math.random() - 0.5
     piece.animate([{ transform: 'none' }, { transform: `translate(${out * 8}px, ${3 + r * 2}px) rotate(${out * 5}deg)` }],
       { delay: hit, duration: 160, fill: 'forwards' })
-    if (r === 0) for (let i = 0; i < 6; i++) {
+    if (r === 0) for (let i = 0; i < 4; i++) {
       // Прах и отломки изпод къртача.
       const chip = document.createElement('i')
       const size = i < 2 ? 16 + Math.random() * 10 : 3 + Math.random() * 4
@@ -104,7 +108,7 @@ export function demolish(from: Element | null, remove: () => unknown) {
 
   const driller = document.createElement('div')
   driller.className = 'driller'
-  driller.innerHTML = DRILLER_SVG
+  driller.innerHTML = DRILLER_ART
   // Ходи по горния ръб, но никога извън екрана.
   Object.assign(driller.style, { width: `${WIDTH}px`, top: `${Math.max(top - 126 * SCALE, 4)}px` })
   layer.append(driller)
