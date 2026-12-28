@@ -22,6 +22,7 @@ export function removeItem({ question, name, from, remove, restore }: {
     lastDeleted.set({
       name,
       restore: async () => {
+        document.querySelectorAll('.demolition').forEach((x) => x.remove())
         await putBack()
         await restore?.()
         lastDeleted.set(null)
