@@ -69,14 +69,15 @@ const backup = obj({
       perimeter: optional(intOrNull), height: optional(intOrNull) })),
   })),
   prices: list(obj({
-    id, code: str, category: str, nameBg: str, nameEs: str,
+    id, code: str, category: str, nameBg: str, nameEs: str, nameCa: optional(str),
     unit: oneOf(UNITS), material: int, labor: int,
   })),
   quotes: list(obj({
     id, siteId: id, number: str, date, validDays: intOrNull, startDate: date,
-    durationDays: intOrNull, description: str, vatRate: oneOf(VAT_RATES), createdAt: str,
+    durationDays: intOrNull, description: str, descriptionCa: optional(str),
+    lang: optional(oneOf(MESSAGE_LANGS)), vatRate: oneOf(VAT_RATES), createdAt: str,
     lines: list(obj({
-      id, nameBg: str, nameEs: str, unit: oneOf(UNITS),
+      id, nameBg: str, nameEs: str, nameCa: optional(str), unit: oneOf(UNITS),
       qty: intOrNull, material: intOrNull, labor: intOrNull,
       roomIds: optional(list(id)), surface: optional(oneOf(SURFACES)),
     })),

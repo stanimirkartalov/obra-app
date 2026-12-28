@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
 import { formatMoney, formatQty } from '../domain/number'
-import { lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
+import { lineName, lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
 import { guessSurface, isEstimated, roomSurface, sumSurface } from '../domain/surface'
-import { SURFACES, VAT_RATES, type PriceItem, type Quote, type QuoteLine, type Room, type Surface } from '../domain/types'
+import { MESSAGE_LANGS, SURFACES, VAT_RATES, type MessageLang, type PriceItem, type Quote, type QuoteLine, type Room, type Surface } from '../domain/types'
 import { useT, type Key } from '../i18n'
+import { AiError, getAi, type AiErrorCode } from '../ai'
+import { catalanName } from '../domain/samplePrices'
+import { AiErrorNote } from './Visit'
 import { quotePdf } from '../pdf'
 import { Days, Decimal, FileActions, Loading, Text, UnitSelect, Field, useRecord, useUnit } from './common'
 
@@ -94,15 +97,17 @@ function RoomAreas({ line, rooms, onChange }: {
   )
 }
 
-function LineCard({ line, rooms, onChange, onDelete }: {
-  line: QuoteLine; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
+function LineCard({ line, lang, rooms, onChange, onDelete }: {
+  line: QuoteLine; lang: MessageLang; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
 }) {
   const t = useT()
   const totals = lineTotals(line)
   return (
     <div className="card">
       {line.nameBg && <p className="line-name">{line.nameBg}</p>}
-      <Text label={t('nameEs')} value={line.nameEs} onChange={(nameEs) => onChange({ nameEs })} />
+      {lang === 'ca'
+        ? <Text label={t('nameCa')} value={line.nameCa ?? ''} onChange={(nameCa) => onChange({ nameCa })} />
+        : <Text label={t('nameEs')} value={line.nameEs} onChange={(nameEs) => onChange({ nameEs })} />}
       <div className="grid four">
         <Decimal label={t('qty')} value={line.qty} onChange={(qty) => onChange({ qty })} />
         <UnitSelect value={line.unit} onChange={(unit) => onChange({ unit })} />
@@ -115,6 +120,64 @@ function LineCard({ line, rooms, onChange, onDelete }: {
         <strong>{t('lineTotal')}: {totals ? formatMoney(totals.total) : '—'}</strong>
       </div>
     </div>
+  )
+}
+
+function LanguagePicker({ quote, update }: {
+  quote: Quote; update: (p: Partial<Quote> | ((q: Quote) => Partial<Quote>)) => void
+}) {
+  const t = useT()
+  const lang = quote.lang ?? 'es'
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<AiErrorCode | null>(null)
+  // Превеждат се само празните каталонски полета; написаното от майстора не се пипа.
+  const lines = quote.lines.filter((l) => l.nameEs.trim() && !l.nameCa?.trim())
+  const description = quote.description.trim() && !quote.descriptionCa?.trim() ? quote.description.trim() : ''
+  // Ако междувременно офертата е затворена или одобрена, преводът се отказва.
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => { open.current = false }
+  }, [])
+  const translate = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const texts = [...lines.map((l) => l.nameEs.trim()), ...(description ? [description] : [])]
+      const done = await getAi().toCatalan(texts)
+      const names = new Map(lines.map((l, i) => [l.id, done[i]]))
+      if (!open.current) return
+      update((now) => ({
+        lines: now.lines.map((l) => (names.has(l.id) && !l.nameCa?.trim() ? { ...l, nameCa: names.get(l.id) } : l)),
+        ...(description && !now.descriptionCa?.trim() ? { descriptionCa: done.at(-1) } : {}),
+      }))
+    } catch (e) {
+      setError(e instanceof AiError ? e.code : 'service')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section>
+      <fieldset className="segmented" disabled={busy}>
+        <legend>{t('quoteLang')}</legend>
+        {MESSAGE_LANGS.map((l) => (
+          <label key={l}>
+            <input type="radio" name="quoteLang" checked={lang === l} onChange={() => update(l === 'es' ? { lang: l } : {
+              lang: l, lines: quote.lines.map((x) => ({ ...x, nameCa: catalanName(x) })),
+            })} />
+            <span lang={l}>{l === 'es' ? 'Español' : 'Català'}</span>
+          </label>
+        ))}
+      </fieldset>
+      {lang === 'ca' && (lines.length > 0 || description) && (
+        <>
+          <button disabled={busy} onClick={translate}>{busy ? t('writing') : t('translate')}</button>
+          <p className="muted hint">{t('translateHint')}</p>
+        </>
+      )}
+      {error && <AiErrorNote code={error} />}
+    </section>
   )
 }
 
@@ -170,7 +233,7 @@ function ApprovedQuote({ quote, onReopen }: { quote: Quote; onReopen: () => void
         <ul className="list">
           {quote.lines.map((l) => (
             <li key={l.id} className="static">
-              <strong>{l.nameEs}</strong>
+              <strong>{lineName(l, quote.lang ?? 'es')}</strong>
               <span>{formatQty(l.qty!)} {unit(l.unit)}</span>
               <small>{formatMoney(lineTotals(l)!.total)}</small>
             </li>
@@ -195,6 +258,7 @@ export function QuoteScreen({ id }: { id: string }) {
 
   const { company } = settings
   const { client, address } = site
+  const lang = quote.lang ?? 'es'
   const missing = missingFields(quote, company, client, address)
   const addLine = (line: Omit<QuoteLine, 'id' | 'qty'>) =>
     update({ lines: [...quote.lines, { ...line, id: newId(), qty: null }] })
@@ -217,8 +281,11 @@ export function QuoteScreen({ id }: { id: string }) {
         <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} />
       ) : (
         <>
+          <LanguagePicker quote={quote} update={update} />
           <section>
-            <Text label={t('description')} multiline value={quote.description} onChange={(description) => update({ description })} />
+            {lang === 'ca'
+              ? <Text label={t('descriptionCa')} multiline value={quote.descriptionCa ?? ''} onChange={(descriptionCa) => update({ descriptionCa })} />
+              : <Text label={t('descriptionEs')} multiline value={quote.description} onChange={(description) => update({ description })} />}
             <div className="grid">
               <Text label={t('date')} type="date" value={quote.date} onChange={(date) => update({ date })} />
               <Days label={t('validDays')} value={quote.validDays} onChange={(validDays) => update({ validDays })} />
@@ -229,13 +296,13 @@ export function QuoteScreen({ id }: { id: string }) {
           <section>
             <h2>{t('lines')}</h2>
             {quote.lines.map((line) => (
-              <LineCard key={line.id} line={line} rooms={site.rooms}
+              <LineCard key={line.id} line={line} lang={lang} rooms={site.rooms}
                 onChange={(p) => update({ lines: quote.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) })}
                 onDelete={() => confirm(t('confirmDelete')) && update({ lines: quote.lines.filter((l) => l.id !== line.id) })} />
             ))}
             {picking ? (
-              <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, unit, material, labor }) => {
-                addLine({ nameBg, nameEs, unit, material, labor })
+              <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, nameCa, unit, material, labor }) => {
+                addLine({ nameBg, nameEs, nameCa: catalanName({ nameEs, nameCa }), unit, material, labor })
                 setPicking(false)
               }} />
             ) : (

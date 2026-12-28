@@ -11,6 +11,8 @@ export interface AiProvider {
   checkKey(): Promise<void>
   transcribe(audio: Blob): Promise<string>
   makeProtocol(transcript: string, rooms: Room[]): Promise<ProtocolDraft>
+  /** Превод на текстове за оферта от испански на каталонски, в същия ред. */
+  toCatalan(texts: string[]): Promise<string[]>
   writeMessage(questions: string[], lang: MessageLang): Promise<string>
 }
 

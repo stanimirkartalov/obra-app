@@ -7,6 +7,8 @@ export type CsvErrorCode =
 export interface CsvError { line: number; code: CsvErrorCode }
 
 const COLUMNS = ['code', 'category', 'name_bg', 'name_es', 'unit', 'material', 'labor'] as const
+/** По желание, за да стават и по-стари файлове. */
+const CATALAN = 'name_ca'
 
 const UNIT_ALIASES: Record<string, Unit> = {
   'm²': 'm2', 'м2': 'm2', 'м²': 'm2', 'м': 'ml', 'л.м': 'ml', m: 'ml',
@@ -55,6 +57,7 @@ export function parsePriceCsv(input: string): { rows: CsvRow[]; errors: CsvError
   const index = COLUMNS.map((c) => header.indexOf(c))
   if (index.includes(-1)) return { rows: [], errors: [{ line: table[0].line, code: 'columns' }] }
 
+  const catalan = header.indexOf(CATALAN)
   const rows: CsvRow[] = []
   const errors: CsvError[] = []
   const seen = new Set<string>()
@@ -74,7 +77,8 @@ export function parsePriceCsv(input: string): { rows: CsvRow[]; errors: CsvError
     if (!unit) fail('unit')
     if (material === null || labor === null) fail('price')
     if (unit && material !== null && labor !== null)
-      rows.push({ code, category, nameBg: nameBg || nameEs, nameEs, unit, material, labor })
+      rows.push({ code, category, nameBg: nameBg || nameEs, nameEs, unit, material, labor,
+        ...(catalan >= 0 && cells[catalan] ? { nameCa: cells[catalan] } : {}) })
   }
   return errors.length ? { rows: [], errors } : { rows, errors }
 }
@@ -82,7 +86,7 @@ export function parsePriceCsv(input: string): { rows: CsvRow[]; errors: CsvError
 export function toPriceCsv(items: CsvRow[]): string {
   const q = (s: string) => (/[";\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s)
   const lines = items.map((i) =>
-    [i.code, i.category, i.nameBg, i.nameEs, i.unit, toInput(i.material), toInput(i.labor)]
+    [i.code, i.category, i.nameBg, i.nameEs, i.unit, toInput(i.material), toInput(i.labor), i.nameCa ?? '']
       .map(q).join(';'))
-  return '\uFEFF' + [COLUMNS.join(';'), ...lines].join('\r\n') + '\r\n'
+  return '\uFEFF' + [[...COLUMNS, CATALAN].join(';'), ...lines].join('\r\n') + '\r\n'
 }

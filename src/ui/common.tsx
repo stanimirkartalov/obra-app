@@ -32,8 +32,10 @@ export function useRecord<T extends object, K extends keyof T>(table: EntityTabl
     })
     return () => { live = false }
   }, [table, id])
-  const update = (patch: Partial<T>) => {
+  /** Функция получава текущия запис; нужна е след изчакване, когато той може вече да е променен. */
+  const update = (change: Partial<T> | ((current: T) => Partial<T>)) => {
     if (!ref.current) return
+    const patch = typeof change === 'function' ? change(ref.current) : change
     ref.current = { ...ref.current, ...patch }
     setValue(ref.current)
     void table.update(id as never, patch as UpdateSpec<never>)

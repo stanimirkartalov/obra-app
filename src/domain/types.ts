@@ -114,6 +114,7 @@ export interface PriceItem {
   category: string
   nameBg: string
   nameEs: string
+  nameCa?: string
   unit: Unit
   material: number
   labor: number
@@ -124,6 +125,7 @@ export interface QuoteLine {
   id: string
   nameBg: string
   nameEs: string
+  nameCa?: string
   unit: Unit
   qty: number | null
   material: number | null
@@ -154,6 +156,9 @@ export interface Quote {
   startDate: string
   durationDays: number | null
   description: string
+  descriptionCa?: string
+  /** Езикът на документа; липсва в стари оферти, които са на испански. */
+  lang?: MessageLang
   vatRate: VatRate
   lines: QuoteLine[]
   createdAt: string

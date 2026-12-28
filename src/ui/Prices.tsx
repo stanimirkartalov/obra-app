@@ -30,6 +30,7 @@ function Editor({ item, taken, onClose }: { item: Draft; taken: Set<string>; onC
         <Text label={t('category')} value={draft.category} onChange={(category) => set({ category })} />
         <Text label={t('nameBg')} value={draft.nameBg} onChange={(nameBg) => set({ nameBg })} />
         <Text label={t('nameEs')} value={draft.nameEs} onChange={(nameEs) => set({ nameEs })} />
+        <Text label={t('nameCa')} value={draft.nameCa ?? ''} onChange={(nameCa) => set({ nameCa })} />
       </div>
       <div className="grid three">
         <UnitSelect value={draft.unit} onChange={(unit) => set({ unit })} />
