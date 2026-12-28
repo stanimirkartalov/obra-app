@@ -1,12 +1,12 @@
 import { divRound, lineTotals } from './quote'
 import type { Material, MessageLang, Quote, QuoteLine } from './types'
 
-type Template = Omit<Material, 'id' | 'qty'>
-const known = (nameBg: string, nameEs: string, nameCa: string, unit: Material['unit'], sizeUnit: Material['sizeUnit'] = 'm2'): Template =>
+export type MaterialTemplate = Omit<Material, 'id' | 'qty'>
+const known = (nameBg: string, nameEs: string, nameCa: string, unit: Material['unit'], sizeUnit: Material['sizeUnit'] = 'm2'): MaterialTemplate =>
   ({ nameBg, nameEs, nameCa, unit, price: null, size: null, sizeUnit })
 
 /** Чести материали с готов превод. Цени няма нарочно: репозиторито е публично. */
-export const COMMON_MATERIALS: Template[] = [
+export const COMMON_MATERIALS: MaterialTemplate[] = [
   known('Боя латекс', 'Pintura plástica', 'Pintura plàstica', 'bucket', 'l'),
   known('Грунд', 'Imprimación', 'Imprimació', 'bucket', 'l'),
   known('Разредител', 'Disolvente', 'Dissolvent', 'l'),
@@ -30,7 +30,7 @@ export const COMMON_MATERIALS: Template[] = [
 const key = (m: { nameBg: string; nameEs: string }) => (m.nameBg.trim() || m.nameEs.trim()).toLowerCase()
 
 /** Честите и вече ползваните материали, с последно въведената цена и опаковка. */
-export function knownMaterials(quotes: Quote[]): Template[] {
+export function knownMaterials(quotes: Quote[]): MaterialTemplate[] {
   const all = new Map(COMMON_MATERIALS.map((m) => [key(m), m]))
   for (const quote of quotes.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)))
     for (const { id: _, qty: __, ...m } of quote.lines.flatMap((l) => l.materials ?? []))

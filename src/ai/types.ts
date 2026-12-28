@@ -1,4 +1,6 @@
 import type { DictatedItem } from '../domain/dictation'
+import type { DictatedMaterial } from '../domain/materialDictation'
+import type { MaterialTemplate } from '../domain/materials'
 import type { DictatedRoom } from '../domain/roomDictation'
 import type { MessageLang, PriceItem, Room } from '../domain/types'
 
@@ -16,6 +18,8 @@ export interface AiProvider {
   readDictation(transcript: string, prices: PriceItem[], rooms: Room[]): Promise<DictatedItem[]>
   /** Помещения на обекта от диктовка. */
   readRooms(transcript: string): Promise<DictatedRoom[]>
+  /** Материали за една дейност. Запомнените цени не се пращат. */
+  readMaterials(transcript: string, known: MaterialTemplate[]): Promise<DictatedMaterial[]>
   makeProtocol(transcript: string, rooms: Room[]): Promise<ProtocolDraft>
   /** Превод на текстове за оферта от испански на каталонски, в същия ред. */
   toCatalan(texts: string[]): Promise<string[]>

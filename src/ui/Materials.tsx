@@ -4,6 +4,7 @@ import { knownMaterials, lineMaterials, materialCost, packsFor, priceFromList } 
 import { formatMoney, formatQty } from '../domain/number'
 import { MATERIAL_UNITS, PACKS, SIZE_UNITS, type Material, type MessageLang, type QuoteLine } from '../domain/types'
 import { useT } from '../i18n'
+import { MaterialDictation } from './Dictation'
 import { demolish } from './demolish'
 import { Decimal, Field, Text, useUnit } from './common'
 
@@ -74,6 +75,7 @@ export function Materials({ line, lang, onChange }: {
   return (
     <div className="materials">
       <h3>{t('materialsUsed')}</h3>
+      <MaterialDictation onAdd={(added) => set([...materials, ...added])} />
       {materials.map((m) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
           onChange={(p) => set(materials.map((x) => (x.id === m.id ? { ...x, ...p } : x)))}

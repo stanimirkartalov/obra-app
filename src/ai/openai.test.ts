@@ -60,6 +60,17 @@ it('чете помещения от диктовка', async () => {
     await fails(ai.readRooms('x'), 'service')
   }
 })
+it('чете материали, без да праща запомнените цени', async () => {
+  const m = { known: 0, nameBg: 'Боя', nameEs: 'Pintura', nameCa: 'Pintura', unit: 'bucket', quantity: 2, price: 45, total: null, size: 15, sizeUnit: 'l' }
+  reply(output({ materials: [m] }))
+  const known = { nameBg: 'Боя', nameEs: 'Pintura', unit: 'bucket' as const, price: 777, size: 1500, sizeUnit: 'l' as const }
+  expect(await ai.readMaterials('две кофи боя', [known])).toEqual([m])
+  expect(JSON.parse(JSON.parse(sent()[1].body as string).input)).toEqual({ known: [{ n: 0, bg: 'Боя', es: 'Pintura' }], transcript: 'две кофи боя' })
+  for (const bad of [{ ...m, unit: 'box' }, { ...m, price: '45' }, { ...m, sizeUnit: 'x' }]) {
+    reply(output({ materials: [bad] }))
+    await fails(ai.readMaterials('x', []), 'service')
+  }
+})
 it('праща аудиото с правилно разширение и езици', async () => {
   reply({ text: ' Hola ' })
   expect(await ai.transcribe(new Blob(['x'], { type: 'audio/mp4' }))).toBe('Hola')
