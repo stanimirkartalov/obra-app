@@ -8,6 +8,7 @@ import { MESSAGE_LANGS, SURFACES, VAT_RATES, type MessageLang, type PriceItem, t
 import { useT, type Key } from '../i18n'
 import { AiError, getAi, type AiErrorCode } from '../ai'
 import { catalanName } from '../domain/samplePrices'
+import { Dictation } from './Dictation'
 import { AiErrorNote } from './Visit'
 import { quotePdf } from '../pdf'
 import { Days, Decimal, FileActions, Loading, Text, UnitSelect, Field, useRecord, useUnit } from './common'
@@ -300,6 +301,7 @@ export function QuoteScreen({ id }: { id: string }) {
                 onChange={(p) => update({ lines: quote.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) })}
                 onDelete={() => confirm(t('confirmDelete')) && update({ lines: quote.lines.filter((l) => l.id !== line.id) })} />
             ))}
+            <Dictation rooms={site.rooms} onAdd={(added) => update((now) => ({ lines: [...now.lines, ...added] }))} />
             {picking ? (
               <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, nameCa, unit, material, labor }) => {
                 addLine({ nameBg, nameEs, nameCa: catalanName({ nameEs, nameCa }), unit, material, labor })

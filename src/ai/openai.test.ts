@@ -31,6 +31,22 @@ it('преводът трябва да е със същия брой текст�
   reply(output({ translations: ['Bany'] }))
   await fails(ai.toCatalan(['Baño', 'Cocina']), 'service')
 })
+it('чете диктовка, без да праща цени и лични данни', async () => {
+  const item = { price: 0, nameBg: 'Боя', nameEs: 'Pintura', nameCa: 'Pintura', unit: 'm2', quantity: null, rooms: [0], surface: null }
+  reply(output({ items: [item] }))
+  const price = { id: 'p', code: 'ТАЕН', category: 'к', nameBg: 'Боя', nameEs: 'Pintura', unit: 'm2' as const, material: 777, labor: 888 }
+  const room = { id: 'r', kind: 'bedroom' as const, name: 'на Иван', area: 1200, notes: 'тайна' }
+  expect(await ai.readDictation('боя в спалнята', [price], [room])).toEqual([item])
+  const body = JSON.parse(sent()[1].body as string)
+  expect(body.store).toBe(false)
+  expect(JSON.parse(body.input)).toEqual({
+    prices: [{ n: 0, bg: 'Боя', es: 'Pintura', unit: 'm2' }], rooms: [{ n: 0, kind: 'bedroom', m2: 12 }], transcript: 'боя в спалнята',
+  })
+  for (const bad of [{ ...item, unit: 'kg' }, { ...item, quantity: '5' }, { ...item, rooms: null }]) {
+    reply(output({ items: [bad] }))
+    await fails(ai.readDictation('x', [price], [room]), 'service')
+  }
+})
 it('праща аудиото с правилно разширение и езици', async () => {
   reply({ text: ' Hola ' })
   expect(await ai.transcribe(new Blob(['x'], { type: 'audio/mp4' }))).toBe('Hola')
