@@ -2,7 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { BackupData } from './domain/backup'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Photo, type PriceItem, type Protocol, type Quote, type Recording, type Settings, type Site } from './domain/types'
+import { emptyCompany, type AudioChunk, type Photo, type PriceItem, type Protocol, type Quote, type Recording, type Settings, type Site, type Worker } from './domain/types'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -13,6 +13,7 @@ export const db = new Dexie('obra-app') as Dexie & {
   recordings: EntityTable<Recording, 'id'>
   audioChunks: EntityTable<AudioChunk, 'id'>
   protocols: EntityTable<Protocol, 'id'>
+  workers: EntityTable<Worker, 'id'>
 }
 
 db.version(1).stores({
@@ -28,6 +29,8 @@ db.version(2).stores({
   audioChunks: '++id, recordingId',
   protocols: 'id, siteId',
 })
+
+db.version(3).stores({ workers: 'id, name' })
 
 export const newId = () => crypto.randomUUID()
 
@@ -55,6 +58,19 @@ export const deleteRecording = (id: string) =>
   db.transaction('rw', db.recordings, db.audioChunks, async () => {
     await db.audioChunks.where('recordingId').equals(id).delete()
     await db.recordings.delete(id)
+  })
+
+export const setAssigned = (siteId: string, workerId: string, assigned: boolean) =>
+  db.sites.where('id').equals(siteId).modify((site) => {
+    const others = (site.workerIds ?? []).filter((w) => w !== workerId)
+    site.workerIds = assigned ? [...others, workerId] : others
+  })
+
+export const deleteWorker = (id: string) =>
+  db.transaction('rw', db.workers, db.sites, async () => {
+    await db.sites.filter((s) => !!s.workerIds?.includes(id))
+      .modify((s) => { s.workerIds = s.workerIds!.filter((w) => w !== id) })
+    await db.workers.delete(id)
   })
 
 export const deleteSite = (id: string) =>
@@ -91,6 +107,7 @@ export const readAll = (): Promise<BackupData> =>
     prices: await db.prices.toArray(),
     quotes: await db.quotes.toArray(),
     protocols: await db.protocols.toArray(),
+    workers: await db.workers.toArray(),
     settings: await db.settings.toArray(),
   }))
 
@@ -104,5 +121,6 @@ export const replaceAll = (data: BackupData) =>
     await db.prices.bulkAdd(data.prices)
     await db.quotes.bulkAdd(data.quotes)
     await db.protocols.bulkAdd(data.protocols)
+    await db.workers.bulkAdd(data.workers)
     await db.settings.bulkAdd(data.settings.length ? data.settings : current)
   })

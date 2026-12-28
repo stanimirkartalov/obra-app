@@ -32,6 +32,19 @@ export interface Site {
   notes: string
   rooms: Room[]
   createdAt: string
+  /** Липсват в записи отпреди появата на сроковете. */
+  startDate?: string
+  endDate?: string
+  done?: boolean
+  priority?: boolean
+  workerIds?: string[]
+}
+
+export interface Worker {
+  id: string
+  name: string
+  trade: string
+  phone: string
 }
 
 export interface Photo {

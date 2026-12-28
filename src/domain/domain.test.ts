@@ -114,6 +114,7 @@ describe('резервно копие', () => {
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
     prices: [{ id: 'i', ...samplePrices[0] }],
     quotes: [quote(), { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    workers: [{ id: 'w', name: 'Работник Пример', trade: 'плочки', phone: '' }],
     protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',
       transcript: 'т', messageLang: 'ca', questions: [{ id: 'q', text: 'Кога?', done: false }] }],
     settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
@@ -140,14 +141,23 @@ describe('резервно копие', () => {
     const remote = await withLogo('https://example.com/a.png')
     expect(() => readBackup(remote)).toThrow(BackupError)
   })
-  it('приема копие от първата версия, без протоколи', async () => {
-    const { protocols: _, ...old } = JSON.parse(await (await createBackup(data())).text())
+  it('приема копия от старите версии', async () => {
+    const { workers: _w, ...second } = JSON.parse(await (await createBackup(data())).text())
+    expect(readBackup(JSON.stringify({ ...second, version: 2 }))).toMatchObject({ workers: [], protocols: [{ id: 'pr' }] })
+    const { protocols: _p, ...old } = second
     expect(readBackup(JSON.stringify({ ...old, version: 1 })).protocols).toEqual([])
     expect(() => readBackup(JSON.stringify(old))).toThrow(BackupError)
   })
+  it('пази сроковете и отказва невалидна дата', async () => {
+    const d = data()
+    Object.assign(d.sites[0], { startDate: '2027-01-01', endDate: '2027-02-01', done: true, priority: true, workerIds: ['w'] })
+    const text = await (await createBackup(d)).text()
+    expect(readBackup(text).sites).toEqual(d.sites)
+    expect(() => readBackup(text.replace('2027-02-01', 'утре'))).toThrow(BackupError)
+  })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
-    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":2', '"version":3'), good.replace('"done":false', '"done":1'),
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":3', '"version":4'), good.replace('"done":false', '"done":1'),
       good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
       expect(() => readBackup(bad)).toThrow(BackupError)
   })
