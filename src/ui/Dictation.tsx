@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AiError, getAi, getKey, type AiErrorCode, type AiProvider } from '../ai'
 import { db, newId } from '../db'
 import { lineFromDictation } from '../domain/dictation'
+import { materialFromDictation } from '../domain/materialDictation'
+import { knownMaterials, materialCost } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
 import { roomsFromDictation, type RoomChange } from '../domain/roomDictation'
 import { DEFAULT_HEIGHT, isEstimated } from '../domain/surface'
-import type { QuoteLine, Room } from '../domain/types'
+import { PACKS, type Material, type QuoteLine, type Room } from '../domain/types'
 import { useT } from '../i18n'
 import { activeRecording, recordClip, type Clip } from '../recorder'
 import { useStore } from '../store'
@@ -204,5 +206,31 @@ export function RoomDictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (changes
           {!room.area && <small>{t('dictateNoArea')}</small>}
         </>
       )} />
+  )
+}
+
+export function MaterialDictation({ onAdd }: { onAdd: (materials: Material[]) => void }) {
+  const t = useT()
+  return (
+    <Dictation<Material> label={t('dictateMaterials')} hint={t('dictateMaterialsHint')} example={t('dictateMaterialsExample')}
+      nothing={t('dictateMaterialsNothing')} addLabel={t('dictateMaterialsAdd')} onAdd={onAdd}
+      read={async (said, ai) => {
+        const known = knownMaterials(await db.quotes.toArray())
+        return (await ai.readMaterials(said, known)).map((m) => ({ ...materialFromDictation(m, known), id: newId() }))
+      }}
+      show={(m) => {
+        const cost = materialCost(m)
+        return (
+          <>
+            <strong>{m.nameBg || m.nameEs}</strong>
+            {m.qty !== null && <> · {formatQty(m.qty)} {t(`mu_${m.unit}`)}</>}
+            {m.price !== null && <> × {formatMoney(m.price)}</>}
+            {cost !== null && <> = {formatMoney(cost)}</>}
+            {m.size !== null && PACKS.includes(m.unit) && <small>{t('packSize')}: {formatQty(m.size)} {t(`mu_${m.sizeUnit}`)}</small>}
+            {m.qty === null && <small className="error">{t('materialNoQty')}</small>}
+            {m.price === null && <small className="error">{t('materialNoPrice')}</small>}
+          </>
+        )
+      }} />
   )
 }
