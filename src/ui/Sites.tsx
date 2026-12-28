@@ -59,14 +59,15 @@ export function SiteList() {
     })))
   }, [today])
   const empty = useLiveQuery(emptySites) ?? []
+  const known = useLiveQuery(() => db.clients.filter((c) => !isBlank(c)).count())
   return (
     <>
       <div className="title-row">
         <h1>{t('sites')}</h1>
-        <button className="primary" onClick={async () => {
-          const known = await db.clients.filter((c) => !isBlank(c)).count()
-          if (known) location.hash = '#/new'
-          else await buildOnce('.hero', async () => { location.hash = `#/site/${await createSite()}` })
+        <button className="primary" onClick={() => {
+          // Екранът се отваря веднага, без да чака базата.
+          if (known !== 0) location.hash = '#/new'
+          else void buildOnce('.hero', async () => { location.hash = `#/site/${await createSite()}` })
         }}>
           {t('newSite')}
         </button>

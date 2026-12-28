@@ -3,7 +3,9 @@ import { createContext, useContext } from 'react'
 const bg = {
   sites: 'Обекти', prices: 'Цени', settings: 'Настройки', back: 'Назад', loading: 'Зареждане…',
   notFound: 'Този запис вече го няма.', save: 'Запази', cancel: 'Отказ', delete: 'Изтрий', edit: 'Редактирай', close: 'Затвори',
-  newSite: 'Нов обект', emptySites: 'Празни обекти', deleteEmpty: 'Изтрий празните', noSites: 'Още няма обекти. Натиснете „Нов обект“, за да започнете оглед.',
+  newSite: 'Нов обект', dbStuck: 'Записаните данни не отговарят.', dbStuckHelp: 'Нищо не е изтрито. Затворете другите прозорци с приложението и натиснете „Презареди“.', reloadApp: 'Презареди',
+  diagnostics: 'Диагностика', animations: 'Анимации с бобъра', version: 'Версия', openWindows: 'Отворени прозорци', noStalls: 'Няма засечени забивания.',
+  stallDb: 'данните чакаха', stallScreen: 'екранът забиваше', stallAnimation: 'анимацията забиваше', emptySites: 'Празни обекти', deleteEmpty: 'Изтрий празните', noSites: 'Още няма обекти. Натиснете „Нов обект“, за да започнете оглед.',
   unnamed: 'Без име', noAddress: 'Без адрес', photosN: 'снимки', roomsN: 'помещения', quotesN: 'оферти',
   quoteData: 'Описание и дати', clients: 'Клиенти', searchClient: 'Търси по име, телефон или данъчен номер', noClients: 'Още няма клиенти. Появяват се тук, щом въведете клиент в обект.', finishedN: 'завършени',
   whoIsClient: 'За кого е обектът?', newClient: 'Нов клиент', existingClient: 'Съществуващ клиент', call: 'Обади се', history: 'История', site: 'Обект', clientAndAddress: 'Клиент и адрес', linkClient: 'Избери съществуващ клиент',
@@ -99,7 +101,9 @@ export type Key = keyof typeof bg
 const es: Record<Key, string> = {
   sites: 'Obras', prices: 'Precios', settings: 'Ajustes', back: 'Atrás', loading: 'Cargando…',
   notFound: 'Este registro ya no existe.', save: 'Guardar', cancel: 'Cancelar', delete: 'Eliminar', edit: 'Editar', close: 'Cerrar',
-  newSite: 'Nueva obra', emptySites: 'Obras vacías', deleteEmpty: 'Eliminar las vacías', noSites: 'Todavía no hay obras. Pulsa «Nueva obra» para empezar una visita.',
+  newSite: 'Nueva obra', dbStuck: 'Los datos guardados no responden.', dbStuckHelp: 'No se ha borrado nada. Cierra las otras ventanas de la aplicación y pulsa «Recargar».', reloadApp: 'Recargar',
+  diagnostics: 'Diagnóstico', animations: 'Animaciones del castor', version: 'Versión', openWindows: 'Ventanas abiertas', noStalls: 'No se han detectado bloqueos.',
+  stallDb: 'espera de datos', stallScreen: 'pantalla bloqueada', stallAnimation: 'animación bloqueada', emptySites: 'Obras vacías', deleteEmpty: 'Eliminar las vacías', noSites: 'Todavía no hay obras. Pulsa «Nueva obra» para empezar una visita.',
   unnamed: 'Sin nombre', noAddress: 'Sin dirección', photosN: 'fotos', roomsN: 'estancias', quotesN: 'presupuestos',
   quoteData: 'Descripción y fechas', clients: 'Clientes', searchClient: 'Buscar por nombre, teléfono o NIF', noClients: 'Aún no hay clientes. Aparecen aquí al indicar el cliente en una obra.', finishedN: 'terminadas',
   whoIsClient: '¿Para quién es la obra?', newClient: 'Cliente nuevo', existingClient: 'Cliente existente', call: 'Llamar', history: 'Historial', site: 'Obra', clientAndAddress: 'Cliente y dirección', linkClient: 'Elegir un cliente existente',

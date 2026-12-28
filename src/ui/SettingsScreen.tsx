@@ -7,6 +7,7 @@ import { formatDate, todayIso } from '../domain/quote'
 import type { Company, Settings } from '../domain/types'
 import { useT, type Lang } from '../i18n'
 import { readLogo } from '../images'
+import { Diagnostics } from './Health'
 import { AiErrorNote } from './Visit'
 import { FileActions, FileButton, Loading, Text, useRecord } from './common'
 
@@ -228,6 +229,7 @@ export function SettingsScreen() {
       <AiKey />
       <Transfer settings={settings} />
       <Backup />
+      <Diagnostics />
       <section>
         <h2>{t('install')}</h2>
         <p>{t('installHelp')}</p>
