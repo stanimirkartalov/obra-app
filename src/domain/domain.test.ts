@@ -131,7 +131,7 @@ describe('резервно копие', () => {
     photos: [1, 2].map((n) => ({ id: 'p' + n, siteId: 's', createdAt: 'x',
       blob: new Blob([new Uint8Array(70000).fill(n * 100)], { type: 'image/jpeg' }) })),
     prices: [{ id: 'i', ...samplePrices[0] }],
-    quotes: [{ ...quote(), lang: 'ca', descriptionCa: 'Reforma', lines: [{ ...line(100, 100, 100), nameCa: 'prova', roomIds: ['r'], surface: 'walls' }] }, { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
+    quotes: [{ ...quote(), lang: 'ca', detailed: true, descriptionCa: 'Reforma', lines: [{ ...line(100, 100, 100), nameCa: 'prova', roomIds: ['r'], surface: 'walls', materials: [{ id: 'm', nameBg: '', nameEs: 'x', unit: 'pack', qty: 100, price: null, size: 222, sizeUnit: 'm2' }] }] }, { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
     workers: [{ id: 'w', name: 'Работник Пример', trade: 'плочки', phone: '' }],
     shifts: [{ id: 'sh', date: '2027-01-04', workerId: 'w', siteId: 's' }],
     protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',

@@ -1,5 +1,5 @@
 import {
-  MESSAGE_LANGS, ROOM_KINDS, SURFACES, UNITS, VAT_RATES,
+  MATERIAL_UNITS, MESSAGE_LANGS, ROOM_KINDS, SIZE_UNITS, SURFACES, UNITS, VAT_RATES,
   type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Shift, type Site, type Worker,
 } from './types'
 
@@ -75,11 +75,15 @@ const backup = obj({
   quotes: list(obj({
     id, siteId: id, number: str, date, validDays: intOrNull, startDate: date,
     durationDays: intOrNull, description: str, descriptionCa: optional(str),
-    lang: optional(oneOf(MESSAGE_LANGS)), vatRate: oneOf(VAT_RATES), createdAt: str,
+    lang: optional(oneOf(MESSAGE_LANGS)), detailed: optional(oneOf([true, false])), vatRate: oneOf(VAT_RATES), createdAt: str,
     lines: list(obj({
       id, nameBg: str, nameEs: str, nameCa: optional(str), unit: oneOf(UNITS),
       qty: intOrNull, material: intOrNull, labor: intOrNull,
       roomIds: optional(list(id)), surface: optional(oneOf(SURFACES)),
+      materials: optional(list(obj({
+        id, nameBg: str, nameEs: str, nameCa: optional(str), unit: oneOf(MATERIAL_UNITS),
+        qty: intOrNull, price: intOrNull, size: intOrNull, sizeUnit: oneOf(SIZE_UNITS),
+      }))),
     })),
     approved: (v) => v === null || obj({ at: str, company, client, address: str })(v),
   })),
