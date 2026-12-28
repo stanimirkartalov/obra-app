@@ -112,6 +112,8 @@ a.button { margin-top: 8px; text-decoration: none; }
 .error { color: var(--danger); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chips [aria-pressed='true'] { background: var(--accent); color: #fff; }
+.room-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .chips button { min-height: 44px; padding: 6px 12px; font-size: .9rem; }
 .segmented { border: 0; padding: 0; margin: 0 0 14px; display: flex; gap: 8px; }
 .segmented legend { font-size: .88rem; color: var(--muted); margin-bottom: 4px; }

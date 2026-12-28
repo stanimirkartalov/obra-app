@@ -5,7 +5,7 @@ import { parsePriceCsv, toPriceCsv, type CsvError, type CsvRow } from '../domain
 import { formatMoney } from '../domain/number'
 import type { PriceItem } from '../domain/types'
 import { useT } from '../i18n'
-import { Decimal, downloadFile, FileButton, Text, UNIT_LABEL, UnitSelect } from './common'
+import { Decimal, downloadFile, FileButton, Text, UnitSelect, useUnit } from './common'
 
 type Draft = Omit<PriceItem, 'material' | 'labor'> & { material: number | null; labor: number | null }
 
@@ -61,6 +61,7 @@ const importRows = (rows: CsvRow[], replace: boolean) =>
 
 export function PricesScreen() {
   const t = useT()
+  const unit = useUnit()
   const items = useLiveQuery(() => db.prices.orderBy('code').toArray())
   const [editing, setEditing] = useState<Draft | null>(null)
   const [pending, setPending] = useState<CsvRow[] | null>(null)
@@ -123,7 +124,7 @@ export function PricesScreen() {
               <button onClick={() => setEditing(i)}>
                 <strong>{i.nameBg}</strong>
                 <span>{i.nameEs}</span>
-                <small>{i.code} · {t('materials')} {formatMoney(i.material)} + {t('laborShort')} {formatMoney(i.labor)} / {UNIT_LABEL[i.unit]}</small>
+                <small>{i.code} · {t('materials')} {formatMoney(i.material)} + {t('laborShort')} {formatMoney(i.labor)} / {unit(i.unit)}</small>
               </button>
             )}
           </li>

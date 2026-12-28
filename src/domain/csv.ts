@@ -10,7 +10,7 @@ const COLUMNS = ['code', 'category', 'name_bg', 'name_es', 'unit', 'material', '
 
 const UNIT_ALIASES: Record<string, Unit> = {
   'm²': 'm2', 'м2': 'm2', 'м²': 'm2', 'м': 'ml', 'л.м': 'ml', m: 'ml',
-  u: 'ud', 'бр': 'ud', 'бр.': 'ud', 'ч': 'h', 'к-т': 'pa', 'p.a.': 'pa',
+  u: 'ud', 'бр': 'ud', 'бр.': 'ud', 'ч': 'h', 'час': 'h', 'общо': 'pa', 'к-т': 'pa', 'p.a.': 'pa',
 }
 
 function split(text: string, sep: string): { cells: string[]; line: number }[] | null {

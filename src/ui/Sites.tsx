@@ -4,12 +4,13 @@ import { createQuote, createSite, db, deleteSite, newId } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
 import { formatMoney, formatQty } from '../domain/number'
 import { deadline } from '../domain/deadline'
+import { DEFAULT_HEIGHT } from '../domain/surface'
 import { ROOM_KINDS, type Photo, type Room, type RoomKind, type Site } from '../domain/types'
 import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { Recordings } from './Visit'
-import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday } from './common'
+import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday, useUnit } from './common'
 
 const siteStart = (site: Site) => site.startDate || todayIso(new Date(site.createdAt))
 
@@ -146,6 +147,7 @@ export function SiteScreen({ id }: { id: string }) {
   const t = useT()
   const [site, update] = useRecord(db.sites, id)
   const statusOf = useDeadline()
+  const unit = useUnit()
   const quotes = useLiveQuery(() => db.quotes.where('siteId').equals(id).sortBy('createdAt'), [id])
   const workers = useLiveQuery(() => db.workers.orderBy('name').toArray())
   if (!site) return <Loading value={site} />
@@ -204,7 +206,7 @@ export function SiteScreen({ id }: { id: string }) {
         ))}
       </section>
       <section>
-        <h2>{t('rooms')}{area > 0 && <span className="muted"> · {t('totalArea')} {formatQty(area)} m²</span>}</h2>
+        <h2>{t('rooms')}{area > 0 && <span className="muted"> · {t('totalArea')} {formatQty(area)} {unit('m2')}</span>}</h2>
         {site.rooms.map((room) => (
           <div className="card" key={room.id}>
             <div className="grid">
@@ -216,6 +218,8 @@ export function SiteScreen({ id }: { id: string }) {
                 )}
               </Field>
               <Decimal label={t('area')} value={room.area} onChange={(v) => setRoom(room.id, { area: v })} />
+              <Decimal label={t('perimeter')} value={room.perimeter ?? null} onChange={(v) => setRoom(room.id, { perimeter: v })} />
+              <Decimal label={t('height')} value={room.height === undefined ? DEFAULT_HEIGHT : room.height} onChange={(v) => setRoom(room.id, { height: v })} />
               <Text label={t('roomName')} value={room.name} onChange={(name) => setRoom(room.id, { name })} />
               <Text label={t('notes')} value={room.notes} onChange={(notes) => setRoom(room.id, { notes })} />
             </div>
@@ -226,7 +230,8 @@ export function SiteScreen({ id }: { id: string }) {
           </div>
         ))}
         <button onClick={() => update({
-          rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '' }],
+          rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
+            height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
         })}>{t('addRoom')}</button>
       </section>
       <Photos siteId={id} />

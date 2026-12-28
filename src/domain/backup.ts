@@ -1,5 +1,5 @@
 import {
-  MESSAGE_LANGS, ROOM_KINDS, UNITS, VAT_RATES,
+  MESSAGE_LANGS, ROOM_KINDS, SURFACES, UNITS, VAT_RATES,
   type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Shift, type Site, type Worker,
 } from './types'
 
@@ -65,7 +65,8 @@ const backup = obj({
     id, client, address: str, notes: str, createdAt: str,
     startDate: optional(date), endDate: optional(date), done: optional(oneOf([true, false])),
     priority: optional(oneOf([true, false])), workerIds: optional(list(id)),
-    rooms: list(obj({ id, kind: oneOf(ROOM_KINDS), name: str, area: intOrNull, notes: str })),
+    rooms: list(obj({ id, kind: oneOf(ROOM_KINDS), name: str, area: intOrNull, notes: str,
+      perimeter: optional(intOrNull), height: optional(intOrNull) })),
   })),
   prices: list(obj({
     id, code: str, category: str, nameBg: str, nameEs: str,
@@ -77,6 +78,7 @@ const backup = obj({
     lines: list(obj({
       id, nameBg: str, nameEs: str, unit: oneOf(UNITS),
       qty: intOrNull, material: intOrNull, labor: intOrNull,
+      roomIds: optional(list(id)), surface: optional(oneOf(SURFACES)),
     })),
     approved: (v) => v === null || obj({ at: str, company, client, address: str })(v),
   })),
