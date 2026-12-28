@@ -9,6 +9,8 @@ import { ROOM_KINDS, type Photo, type Room, type RoomKind, type Site } from '../
 import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
+import { applyRooms } from '../domain/roomDictation'
+import { RoomDictation } from './Dictation'
 import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday, useUnit } from './common'
 
@@ -207,6 +209,7 @@ export function SiteScreen({ id }: { id: string }) {
       </section>
       <section>
         <h2>{t('rooms')}{area > 0 && <span className="muted"> · {t('totalArea')} {formatQty(area)} {unit('m2')}</span>}</h2>
+        <RoomDictation rooms={site.rooms} onAdd={(changes) => update((now) => ({ rooms: applyRooms(now.rooms, changes) }))} />
         {site.rooms.map((room) => (
           <div className="card" key={room.id}>
             <div className="grid">

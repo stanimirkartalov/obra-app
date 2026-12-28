@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { AiError, getAi, getKey, type AiErrorCode } from '../ai'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AiError, getAi, getKey, type AiErrorCode, type AiProvider } from '../ai'
 import { db, newId } from '../db'
 import { lineFromDictation } from '../domain/dictation'
 import { formatMoney, formatQty } from '../domain/number'
-import { isEstimated } from '../domain/surface'
+import { roomsFromDictation, type RoomChange } from '../domain/roomDictation'
+import { DEFAULT_HEIGHT, isEstimated } from '../domain/surface'
 import type { QuoteLine, Room } from '../domain/types'
 import { useT } from '../i18n'
 import { activeRecording, recordClip, type Clip } from '../recorder'
@@ -13,17 +14,21 @@ import { AiErrorNote } from './Visit'
 
 type Step = 'idle' | 'recording' | 'working' | 'review'
 
-/** Майсторът диктува, преглежда разпознатото и чак тогава то влиза в офертата. Аудиото е само в паметта. */
-export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: QuoteLine[]) => void }) {
+/** Майсторът диктува, преглежда разпознатото и чак тогава то се записва. Аудиото е само в паметта. */
+function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onAdd }: {
+  label: string; hint: string; example: string; nothing: string; addLabel: string
+  read: (said: string, ai: AiProvider) => Promise<T[]>
+  show: (item: T) => ReactNode
+  onAdd: (items: T[]) => void
+}) {
   const t = useT()
-  const unit = useUnit()
   const visit = useStore(activeRecording)
   const [step, setStep] = useState<Step>('idle')
   const [error, setError] = useState<AiErrorCode | 'mic' | null>(null)
   const [seconds, setSeconds] = useState(0)
   const [text, setText] = useState('')
-  const [lines, setLines] = useState<QuoteLine[]>([])
-  const [skipped, setSkipped] = useState<string[]>([])
+  const [items, setItems] = useState<T[]>([])
+  const [skipped, setSkipped] = useState<T[]>([])
   const clip = useRef<Clip | null>(null)
   // За нов опит след грешка: аудиото, а щом е готов, само текстът.
   const pending = useRef<Blob | string | null>(null)
@@ -66,12 +71,11 @@ export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: Quot
         pending.current = said
       }
       const said = pending.current ?? ''
-      const prices = await db.prices.orderBy('code').toArray()
-      const items = await ai.readDictation(said, prices, rooms)
+      const found = await read(said, ai)
       if (run.current !== mine) return
       pending.current = null
       setText(said)
-      setLines(items.map((i) => ({ ...lineFromDictation(i, prices, rooms), id: newId() })))
+      setItems(found)
       setSkipped([])
       setStep('review')
     } catch (e) {
@@ -102,7 +106,7 @@ export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: Quot
   if (step === 'recording') return (
     <div className="card dictation">
       <p role="status"><i /> <strong>{t('listening')} {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong></p>
-      <p className="muted">{t('dictateExample')}</p>
+      <p className="muted">{example}</p>
       <div className="actions">
         <button className="primary" onClick={() => clip.current?.stop()}>{t('dictateDone')}</button>
         <button onClick={reset}>{t('cancel')}</button>
@@ -116,32 +120,21 @@ export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: Quot
     </div>
   )
   if (step === 'review') {
-    const chosen = lines.filter((l) => !skipped.includes(l.id))
+    const chosen = items.filter((i) => !skipped.includes(i))
     return (
       <div className="card dictation">
-        <h3>{lines.length ? t('dictateReview') : t('dictateNothing')}</h3>
+        <h3>{items.length ? t('dictateReview') : nothing}</h3>
         <p className="muted">„{text}“</p>
-        {lines.map((l) => {
-          const used = rooms.filter((r) => l.roomIds?.includes(r.id))
-          const about = l.surface && used.some((r) => isEstimated(r, l.surface!))
-          return (
-            <label className="check" key={l.id}>
-              <input type="checkbox" checked={!skipped.includes(l.id)}
-                onChange={(e) => setSkipped(e.target.checked ? skipped.filter((x) => x !== l.id) : [...skipped, l.id])} />
-              <span>
-                <strong>{l.nameBg || l.nameEs}</strong>
-                {l.qty !== null && <> · {about && '≈ '}{formatQty(l.qty)} {unit(l.unit)}</>}
-                {l.material !== null && l.labor !== null && <> × {formatMoney(l.material + l.labor)}</>}
-                {used.length > 0 && <small>{used.map((r) => r.name || t(r.kind)).join(', ')} ({t(`surface_${l.surface!}`)})</small>}
-                {l.qty === null && <small className="error">{t('dictateNoQty')}</small>}
-                {l.material === null && <small className="error">{t('dictateNoPrice')}</small>}
-              </span>
-            </label>
-          )
-        })}
+        {items.map((item, n) => (
+          <label className="check" key={n}>
+            <input type="checkbox" checked={!skipped.includes(item)}
+              onChange={(e) => setSkipped(e.target.checked ? skipped.filter((x) => x !== item) : [...skipped, item])} />
+            <span>{show(item)}</span>
+          </label>
+        ))}
         <div className="actions">
-          {lines.length > 0 && (
-            <button className="primary" disabled={!chosen.length} onClick={() => { onAdd(chosen); reset() }}>{t('dictateAdd')} ({chosen.length})</button>
+          {items.length > 0 && (
+            <button className="primary" disabled={!chosen.length} onClick={() => { onAdd(chosen); reset() }}>{addLabel} ({chosen.length})</button>
           )}
           <button onClick={start}>{t('dictateAgain')}</button>
           <button onClick={reset}>{t('cancel')}</button>
@@ -151,8 +144,8 @@ export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: Quot
   }
   return (
     <div className="dictation">
-      <button className="wide" disabled={!!visit} onClick={start}>🎤 {t('dictate')}</button>
-      <p className="muted hint">{t(visit ? 'dictateBusy' : 'dictateHint')}</p>
+      <button className="wide" disabled={!!visit} onClick={start}>🎤 {label}</button>
+      <p className="muted hint">{visit ? t('dictateBusy') : hint}</p>
       {error === 'mic' && <p className="note warn" role="alert">{t('dictateMic')}</p>}
       {error && error !== 'mic' && <AiErrorNote code={error} />}
       {error && pending.current && (
@@ -162,5 +155,53 @@ export function Dictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: Quot
         </div>
       )}
     </div>
+  )
+}
+
+export function LineDictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (lines: QuoteLine[]) => void }) {
+  const t = useT()
+  const unit = useUnit()
+  return (
+    <Dictation<QuoteLine> label={t('dictate')} hint={t('dictateHint')} example={t('dictateExample')}
+      nothing={t('dictateNothing')} addLabel={t('dictateAdd')} onAdd={onAdd}
+      read={async (said, ai) => {
+        const prices = await db.prices.orderBy('code').toArray()
+        const items = await ai.readDictation(said, prices, rooms)
+        return items.map((i) => ({ ...lineFromDictation(i, prices, rooms), id: newId() }))
+      }}
+      show={(l) => {
+        const used = rooms.filter((r) => l.roomIds?.includes(r.id))
+        const about = l.surface && used.some((r) => isEstimated(r, l.surface!))
+        return (
+          <>
+            <strong>{l.nameBg || l.nameEs}</strong>
+            {l.qty !== null && <> · {about && '≈ '}{formatQty(l.qty)} {unit(l.unit)}</>}
+            {l.material !== null && l.labor !== null && <> × {formatMoney(l.material + l.labor)}</>}
+            {used.length > 0 && <small>{used.map((r) => r.name || t(r.kind)).join(', ')} ({t(`surface_${l.surface!}`)})</small>}
+            {l.qty === null && <small className="error">{t('dictateNoQty')}</small>}
+            {l.material === null && <small className="error">{t('dictateNoPrice')}</small>}
+          </>
+        )
+      }} />
+  )
+}
+
+export function RoomDictation({ rooms, onAdd }: { rooms: Room[]; onAdd: (changes: RoomChange[]) => void }) {
+  const t = useT()
+  const unit = useUnit()
+  return (
+    <Dictation<RoomChange> label={t('dictateRooms')} hint={t('dictateRoomsHint')} example={t('dictateRoomsExample')}
+      nothing={t('dictateRoomsNothing')} addLabel={t('dictateRoomsAdd')} onAdd={onAdd}
+      read={async (said, ai) => roomsFromDictation(await ai.readRooms(said), rooms, newId)}
+      show={({ room, fills }) => (
+        <>
+          <strong>{t(room.kind)}{room.name && ` (${room.name})`}</strong>
+          {room.area ? <> · {formatQty(room.area)} {unit('m2')}</> : null}
+          {room.perimeter ? <small>{t('perimeter')}: {formatQty(room.perimeter)}</small> : null}
+          <small>{t('height')}: {formatQty(room.height ?? DEFAULT_HEIGHT)}</small>
+          {fills && <small>{t('dictateFills')}</small>}
+          {!room.area && <small>{t('dictateNoArea')}</small>}
+        </>
+      )} />
   )
 }
