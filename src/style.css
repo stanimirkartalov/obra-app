@@ -83,6 +83,23 @@ textarea { resize: vertical; field-sizing: content; }
 .worker summary { display: list-item; padding: 10px 0; }
 .plain { margin: 0 0 8px; padding-left: 20px; }
 .plain a { display: inline-block; padding: 6px 0; }
+.tabs { display: flex; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tabs a { flex: 1; display: grid; place-items: center; min-height: 48px; text-decoration: none; border-bottom: 3px solid transparent; }
+.tabs a[aria-current] { font-weight: 650; border-color: var(--orange); }
+.week-nav { margin-bottom: 12px; }
+.week-nav strong { font-size: .95rem; white-space: nowrap; }
+.week-nav button { width: 48px; padding: 0; font-size: 1.4rem; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 20px; }
+.days button { flex-direction: column; min-width: 0; min-height: 56px; padding: 4px 0; border-color: var(--line); font-weight: 650; }
+.days span { font-size: .8rem; font-weight: 400; }
+.days .today { border: 2px solid var(--orange); }
+.days [aria-pressed='true'] { background: var(--accent); color: #fff; }
+.day-title::first-letter { text-transform: uppercase; }
+.copy-day { margin-bottom: 12px; }
+.week-plan { margin: 0; }
+.week-plan div { display: flex; gap: 12px; padding: 4px 0; }
+.week-plan dt { flex: 0 0 36px; color: var(--muted); }
+.week-plan dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .picker { max-height: 50vh; overflow: auto; }
 .empty { padding: 32px 0; color: var(--muted); }
 .badge { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; font-size: .88rem; background: #fff; }

@@ -64,6 +64,12 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+/** Седемте дни от понеделник до неделя, в които попада датата. */
+export function weekOf(isoDate: string): string[] {
+  const weekday = (new Date(`${isoDate}T00:00:00Z`).getUTCDay() + 6) % 7
+  return Array.from({ length: 7 }, (_, i) => addDays(isoDate, i - weekday))
+}
+
 export function formatDate(isoDate: string): string {
   return isoDate.split('-').reverse().join('/')
 }

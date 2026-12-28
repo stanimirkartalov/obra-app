@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteWorker, newId, setAssigned } from '../db'
 import type { Worker } from '../domain/types'
 import { useT } from '../i18n'
-import { Text } from './common'
+import { TeamTabs, Text } from './common'
 
 function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; onClose: () => void }) {
   const t = useT()
@@ -52,6 +52,7 @@ export function TeamScreen() {
         <h1>{t('team')}</h1>
         <button className="primary" onClick={() => setEditing({ id: newId(), name: '', trade: '', phone: '' })}>{t('addWorker')}</button>
       </div>
+      <TeamTabs active="team" />
       {isNew && editor}
       {workers.length === 0 && !editing && <p className="empty">{t('noWorkers')}</p>}
       {workers.map((w) => {

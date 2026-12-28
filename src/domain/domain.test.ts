@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BackupError, createBackup, readBackup, type BackupData } from './backup'
 import { parsePriceCsv, toPriceCsv } from './csv'
 import { formatMoney, parseHundredths, toInput } from './number'
-import { addDays, divRound, lineTotals, missingFields, quoteTotals } from './quote'
+import { addDays, divRound, lineTotals, missingFields, quoteTotals, weekOf } from './quote'
 import { samplePrices } from './samplePrices'
 import { emptyCompany, type Quote, type QuoteLine } from './types'
 
@@ -63,6 +63,12 @@ describe('сметки', () => {
   })
 })
 
+it('седмицата е от понеделник до неделя, и през Нова година', () => {
+  const week = weekOf('2026-12-28')
+  expect([week[0], week[6], week.length]).toEqual(['2026-12-28', '2027-01-03', 7])
+  expect(weekOf('2027-01-03')).toEqual(week)
+})
+
 const quote = (): Quote => ({
   id: 'q', siteId: 's', number: 'P-2026-001', date: '2026-01-10', validDays: 30,
   startDate: '2026-02-01', durationDays: 10, description: 'Reforma', vatRate: 21,
@@ -115,6 +121,7 @@ describe('резервно копие', () => {
     prices: [{ id: 'i', ...samplePrices[0] }],
     quotes: [quote(), { ...quote(), id: 'q2', approved: { at: 'x', company, client, address: 'a' } }],
     workers: [{ id: 'w', name: 'Работник Пример', trade: 'плочки', phone: '' }],
+    shifts: [{ id: 'sh', date: '2027-01-04', workerId: 'w', siteId: 's' }],
     protocols: [{ id: 'pr', siteId: 's', createdAt: 'x', consentAt: 'x', wants: '• баня', agreed: '', message: '',
       transcript: 'т', messageLang: 'ca', questions: [{ id: 'q', text: 'Кога?', done: false }] }],
     settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
@@ -142,7 +149,9 @@ describe('резервно копие', () => {
     expect(() => readBackup(remote)).toThrow(BackupError)
   })
   it('приема копия от старите версии', async () => {
-    const { workers: _w, ...second } = JSON.parse(await (await createBackup(data())).text())
+    const { shifts: _s, ...third } = JSON.parse(await (await createBackup(data())).text())
+    expect(readBackup(JSON.stringify({ ...third, version: 3 }))).toMatchObject({ shifts: [], workers: [{ id: 'w' }] })
+    const { workers: _w, ...second } = third
     expect(readBackup(JSON.stringify({ ...second, version: 2 }))).toMatchObject({ workers: [], protocols: [{ id: 'pr' }] })
     const { protocols: _p, ...old } = second
     expect(readBackup(JSON.stringify({ ...old, version: 1 })).protocols).toEqual([])
@@ -157,7 +166,7 @@ describe('резервно копие', () => {
   })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
-    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":3', '"version":4'), good.replace('"done":false', '"done":1'),
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":4', '"version":5'), good.replace('"date":"2027-01-04"', '"date":""'), good.replace('"done":false', '"done":1'),
       good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
       expect(() => readBackup(bad)).toThrow(BackupError)
   })

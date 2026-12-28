@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { EntityTable, UpdateSpec } from 'dexie'
 import { parseHundredths, toInput } from '../domain/number'
+import { todayIso } from '../domain/quote'
 import { UNITS, type Unit } from '../domain/types'
 import { useT } from '../i18n'
 
@@ -30,6 +31,27 @@ export function useRecord<T extends object, K extends keyof T>(table: EntityTabl
     void table.update(id as never, patch as UpdateSpec<never>)
   }
   return [value, update] as const
+}
+
+/** Днешната дата; обновява се, когато приложението се отвори отново на другия ден. */
+export function useToday() {
+  const [today, setToday] = useState(todayIso())
+  useEffect(() => {
+    const refresh = () => setToday(todayIso())
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
+  return today
+}
+
+export function TeamTabs({ active }: { active: 'team' | 'week' }) {
+  const t = useT()
+  return (
+    <div className="tabs">
+      <a href="#/week" aria-current={active === 'week' ? 'page' : undefined}>{t('schedule')}</a>
+      <a href="#/team" aria-current={active === 'team' ? 'page' : undefined}>{t('workers')}</a>
+    </div>
+  )
 }
 
 export function Field({ label, children, error, className = '' }: {

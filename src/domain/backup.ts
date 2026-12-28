@@ -1,6 +1,6 @@
 import {
   MESSAGE_LANGS, ROOM_KINDS, UNITS, VAT_RATES,
-  type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Site, type Worker,
+  type Photo, type PriceItem, type Protocol, type Quote, type Settings, type Shift, type Site, type Worker,
 } from './types'
 
 export interface BackupData {
@@ -10,11 +10,12 @@ export interface BackupData {
   quotes: Quote[]
   protocols: Protocol[]
   workers: Worker[]
+  shifts: Shift[]
   settings: Settings[]
 }
 
 const FORMAT = 'obra-app-backup'
-const VERSION = 3 // 1: преди протоколите, 2: преди работниците
+const VERSION = 4 // 1: преди протоколите, 2: преди работниците, 3: преди графика
 
 async function toBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -85,6 +86,7 @@ const backup = obj({
     questions: list(obj({ id, text: str, done: oneOf([true, false]) })),
   })),
   workers: list(obj({ id, name: str, trade: str, phone: str })),
+  shifts: list(obj({ id, date: (v) => v !== '' && date(v), workerId: id, siteId: id })),
   settings: list(obj({
     key: oneOf(['main']), lang: oneOf(['bg', 'es']), company, quoteCounter: int, lastBackupAt: str,
   })),
@@ -99,16 +101,17 @@ export class BackupError extends Error {}
 export function readBackup(text: string): BackupData {
   try {
     const raw = JSON.parse(text)
-    if (raw?.format !== FORMAT || ![1, 2, VERSION].includes(raw.version)) throw new BackupError()
+    if (raw?.format !== FORMAT || ![1, 2, 3, VERSION].includes(raw.version)) throw new BackupError()
     if (raw.version < 2) raw.protocols = []
     if (raw.version < 3) raw.workers = []
+    if (raw.version < 4) raw.shifts = []
     if (!backup(raw)) throw new BackupError()
     const photos = raw.photos.map(
       ({ data, type, ...meta }: { data: string; type: string }) =>
         ({ ...meta, blob: fromBase64(data, type) }) as Photo,
     )
-    const { sites, prices, quotes, protocols, workers, settings } = raw
-    return { sites, prices, quotes, protocols, workers, settings, photos }
+    const { sites, prices, quotes, protocols, workers, shifts, settings } = raw
+    return { sites, prices, quotes, protocols, workers, shifts, settings, photos }
   } catch {
     throw new BackupError('invalid backup')
   }
