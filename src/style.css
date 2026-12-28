@@ -223,12 +223,6 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 .piece, .piece * { animation: none !important; transition: none !important; }
 .piece > * { margin: 0 !important; padding: 0 !important; border: 0 !important; display: block !important; width: 100%; height: 100%; max-width: none; }
 .piece > * > * { margin: 0 !important; width: 100%; height: 100%; }
-.digger { width: 84px; }
-.demolition .digger { position: absolute; left: 0; }
-.digger svg { display: block; width: 100%; }
-.digger-tool { animation: drill 70ms linear infinite alternate; }
-.digger-body { animation: drill 140ms linear infinite alternate-reverse; transform-origin: 40px 126px; }
-@keyframes drill { to { transform: translateY(4px); } }
 .working { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .coffee { flex: none; width: 76px; }
 .coffee svg { display: block; width: 100%; overflow: visible; }
@@ -255,14 +249,21 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .building {
   position: fixed; z-index: 6; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); width: 176px; margin-left: -88px; padding: 8px 12px 10px;
-  display: flex; align-items: flex-end; gap: 2px; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px #0003; pointer-events: none;
+  height: 72px; overflow: hidden; border-radius: 22px; background: #ffffffd9; backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 10px 30px #17212b2e, inset 0 0 0 1px #fff; pointer-events: none;
 }
 body:has(.undo) .building { bottom: calc(166px + env(safe-area-inset-bottom)); }
 @media (min-width: 640px) { .building { bottom: 20px; } body:has(.undo) .building { bottom: 100px; } }
-.wall { position: relative; flex: none; width: 104px; height: 36px; }
-.wall i { position: absolute; border-radius: 2px; background: #c8623a; }
-.mason { flex: none; width: 46px; }
-.mason svg { display: block; width: 100%; }
-.mason-arm { animation: lay 190ms ease-in-out infinite alternate; transform-origin: 40px 54px; }
-.mason-trowel { animation: lay 260ms ease-in-out infinite alternate-reverse; transform-origin: 36px 56px; }
-@keyframes lay { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.wall { position: absolute; left: 12px; bottom: 9px; width: 104px; height: 36px; }
+.wall i { position: absolute; border-radius: 3px; background: linear-gradient(135deg, #f0924a, #d2601a); }
+.demolition i { position: absolute; width: 6px; height: 6px; border-radius: 50%; }
+.beaver { position: absolute; left: 0; top: 0; width: 96px; }
+.building .beaver { left: 14px; top: auto; bottom: 7px; width: 46px; }
+.beaver svg { display: block; width: 100%; overflow: visible; }
+.beaver.rolling .stand, .beaver:not(.rolling) .ball { display: none; }
+.ball { animation: spin .5s linear infinite; transform-origin: 55px 88px; }
+.beaver-jaw { animation: chew 210ms ease-in-out infinite alternate; transform-origin: 66px 64px; }
+.building .beaver-jaw { animation: none; transform: scaleY(.35); }
+.beaver-tail { animation: tap .7s ease-in-out infinite alternate; transform-origin: 30px 112px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes chew { from { transform: scaleY(.35); } to { transform: none; } }
+@keyframes tap { to { transform: rotate(-7deg); } }

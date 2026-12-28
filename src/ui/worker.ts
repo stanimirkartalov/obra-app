@@ -1,35 +1,31 @@
-const BODY = `  <path d="M34 84 28 124M46 84l8 40" stroke="#2c3e50" stroke-width="11" stroke-linecap="round"/>
-  <path d="M22 126h13M49 126h13" stroke="#1b2733" stroke-width="7" stroke-linecap="round"/>
-  <path d="M29 48q12-8 24 2l-4 38H30z" fill="#e67e22"/>
-  <path d="M31 62h21M30 74h20" stroke="#fff0cf" stroke-width="4"/>
-  <circle cx="46" cy="32" r="13" fill="#e9b48a"/>
-  <path d="M50 36q5 1 8-1" stroke="#1b2733" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <circle cx="53" cy="30" r="1.8" fill="#1b2733"/>
-  <path d="M31 27a16 15 0 0 1 30-2l6 3H31z" fill="#f5c518"/><path d="M44 12v13" stroke="#d99a1c" stroke-width="4"/>
-`
-
-/** Човечето с къртача. Само чертеж; движението е в style.css (.digger). */
-export const WORKER_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
-<g class="digger-body">
-${BODY}</g>
-<g class="digger-tool">
-  <path d="M66 58h26" stroke="#1b2733" stroke-width="6" stroke-linecap="round"/>
-  <rect x="71" y="60" width="16" height="32" rx="3" fill="#586573"/><path d="M71 68h16M71 76h16" stroke="#d0d7de" stroke-width="3"/>
-  <path d="M79 92v22" stroke="#1b2733" stroke-width="6"/><path d="M75 112h8l-4 15z" fill="#1b2733"/>
-  <path d="M40 54 56 70 70 59" fill="none" stroke="#c96a17" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="70" cy="59" r="5" fill="#e9b48a"/>
-</g></svg>`
-
-/** Зидарят с тухла и мистрия (.mason). */
-export const MASON_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
-<g>${BODY}</g>
-<g class="mason-arm">
-  <path d="M40 54 56 68 74 66" fill="none" stroke="#c96a17" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="75" cy="66" r="5" fill="#e9b48a"/>
-  <rect x="74" y="68" width="30" height="15" rx="2" fill="#b9552f" stroke="#8d3f22" stroke-width="2"/>
+/** Бобърът на приложението: стои (.stand) или е свит на кълбо и се търкаля (.ball). Собствен герой, движението е в style.css. */
+export const BEAVER_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
+<defs>
+  <linearGradient id="bv-fur" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9db3c1"/><stop offset="1" stop-color="#56707f"/></linearGradient>
+  <linearGradient id="bv-hat" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd95a"/><stop offset="1" stop-color="#f0a818"/></linearGradient>
+  <linearGradient id="bv-vest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f59a43"/><stop offset="1" stop-color="#d96c12"/></linearGradient>
+  <linearGradient id="bv-tail" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4a5f70"/><stop offset="1" stop-color="#25333f"/></linearGradient>
+</defs>
+<g class="stand">
+  <ellipse cx="50" cy="126" rx="36" ry="3.500" fill="#17212b" opacity=".14"/>
+  <path class="beaver-tail" d="M36 118C20 122 3 112 4 96c1-11 15-12 21-3 5 8 8 15 15 19z" fill="url(#bv-tail)"/>
+  <path d="M24 60c0-24 14-38 33-38 18 0 29 13 29 29 0 9-5 14-9 19-3 5-1 11-1 21 0 21-8 34-27 34S24 112 24 92z" fill="url(#bv-fur)"/>
+  <path d="M24 80c14 8 35 8 51-2 1 4 1 8 1 13 0 9-1 16-5 22-14 7-31 7-43 0-3-6-4-13-4-21z" fill="url(#bv-vest)"/>
+  <path d="M24 95c17 7 35 7 52-1v7c-17 8-35 8-51 1z" fill="#fff" opacity=".85"/>
+  <path class="beaver-jaw" d="M66 66h20c-1 9-6 13-12 12-5-1-8-6-8-12z" fill="#33434f"/>
+  <path d="M75 62h12v8.500a1.500 1.500 0 0 1-1.500 1.500h-3.700l-.800-2-.800 2h-3.700a1.500 1.500 0 0 1-1.500-1.500z" fill="#fff"/>
+  <path d="M62 56c0-8 7-12 15-12 10 0 17 5 17 11 0 7-7 10-16 10s-16-2-16-9z" fill="#e3ebef"/>
+  <path d="M85 45c5-1 9 2 9 5s-3 4-6 3-6-7-3-8z" fill="#17212b"/>
+  <circle cx="66" cy="41" r="3.600" fill="#17212b"/><circle cx="67.200" cy="39.800" r="1.100" fill="#fff"/>
+  <path d="M29 34C29 17 41 7 56 7c14 0 24 9 26 22l7 2c3 1 2 5-1 5H32c-2 0-3-1-3-2z" fill="url(#bv-hat)"/>
+  <path d="M50 8c4-2 9-2 13 0l3 19H48z" fill="#fff" opacity=".28"/>
 </g>
-<g class="mason-trowel"><path d="M36 56 26 74" stroke="#c96a17" stroke-width="8" stroke-linecap="round"/><circle cx="25" cy="76" r="4.5" fill="#e9b48a"/>
-<path d="M24 78 20 88" stroke="#1b2733" stroke-width="4"/><path d="M13 86l14 5-13 14z" fill="#aab4be"/></g></svg>`
+<g class="ball">
+  <circle cx="55" cy="90" r="35" fill="url(#bv-fur)"/>
+  <path d="M22 78a35 35 0 0 1 52-17c-6 13-32 22-52 17z" fill="url(#bv-hat)"/>
+  <path d="M90 92a35 35 0 0 1-48 30c4-15 28-31 48-30z" fill="url(#bv-tail)"/>
+  <path d="M34 92a21 21 0 0 1 21-23M76 90a21 21 0 0 1-19 21" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+</g></svg>`
 
 /** Човечето в почивка: седи на кофа и пие кафе (.coffee). */
 export const COFFEE_SVG = `<svg viewBox="0 0 110 130" aria-hidden="true">
