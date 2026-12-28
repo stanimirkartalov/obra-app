@@ -3,13 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
 import { materialsReady } from '../domain/materials'
 import { formatMoney, formatQty } from '../domain/number'
-import { lineName, lineTotals, missingFields, quoteTotals, type MissingField } from '../domain/quote'
+import { formatDate, lineName, lineTotals, quoteDescription, missingFields, quoteTotals, type MissingField } from '../domain/quote'
 import { guessSurface, isEstimated, roomSurface, sumSurface } from '../domain/surface'
 import { MESSAGE_LANGS, SURFACES, VAT_RATES, type MessageLang, type PriceItem, type Quote, type QuoteLine, type Room, type Surface } from '../domain/types'
 import { useT, type Key } from '../i18n'
 import { AiError, getAi, type AiErrorCode } from '../ai'
 import { catalanName } from '../domain/samplePrices'
 import { LineDictation } from './Dictation'
+import { demolish } from './demolish'
+import { Fold, Hero, Working } from './layout'
 import { Materials } from './Materials'
 import { AiErrorNote } from './Visit'
 import { quotePdf } from '../pdf'
@@ -101,13 +103,13 @@ function RoomAreas({ line, rooms, onChange }: {
 }
 
 function LineCard({ line, lang, detailed, rooms, onChange, onDelete }: {
-  line: QuoteLine; lang: MessageLang; detailed: boolean; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: () => void
+  line: QuoteLine; lang: MessageLang; detailed: boolean; rooms: Room[]; onChange: (p: Partial<QuoteLine>) => void; onDelete: (from: Element) => void
 }) {
   const t = useT()
   const totals = lineTotals(line)
   return (
-    <div className="card">
-      {line.nameBg && <p className="line-name">{line.nameBg}</p>}
+    <Fold small open={!totals} title={<span className="line-name">{line.nameBg || line.nameEs || t('customLine')}</span>}
+      summary={totals ? formatMoney(totals.total) : t('incomplete')}>
       {lang === 'ca'
         ? <Text label={t('nameCa')} value={line.nameCa ?? ''} onChange={(nameCa) => onChange({ nameCa })} />
         : <Text label={t('nameEs')} value={line.nameEs} onChange={(nameEs) => onChange({ nameEs })} />}
@@ -120,10 +122,10 @@ function LineCard({ line, lang, detailed, rooms, onChange, onDelete }: {
       {line.unit === 'm2' && <RoomAreas line={line} rooms={rooms} onChange={onChange} />}
       {detailed && <Materials line={line} lang={lang} onChange={onChange} />}
       <div className="title-row">
-        <button className="link danger" onClick={onDelete}>{t('delete')}</button>
+        <button className="link danger" onClick={(e) => onDelete(e.currentTarget)}>{t('delete')}</button>
         <strong>{t('lineTotal')}: {totals ? formatMoney(totals.total) : '—'}</strong>
       </div>
-    </div>
+    </Fold>
   )
 }
 
@@ -251,7 +253,7 @@ function ApprovedQuote({ quote, onReopen, onDetailed }: {
     <>
       <p className="note">{t('approvedInfo')}</p>
       <DetailedCheck quote={quote} onChange={onDetailed} />
-      {file === undefined && <p className="muted">{t('preparing')}</p>}
+      {file === undefined && <Working>{t('preparing')}</Working>}
       {file === null && <p className="error" role="alert">{t('pdfError')}</p>}
       {file && <FileActions file={file} label={t('download')} />}
       <section>
@@ -298,17 +300,18 @@ export function QuoteScreen({ id }: { id: string }) {
 
   return (
     <>
-      <a className="back" href={`#/site/${site.id}`}>‹ {client.name || t('unnamed')}</a>
-      <div className="title-row">
-        <h1>{t('quote')} {quote.number}</h1>
+      <a className="back" href={`#/site/${site.id}`}>‹ {t('site')}</a>
+      <Hero eyebrow={client.name || t('unnamed')} title={`${t('quote')} ${quote.number}`} subtitle={address}>
         <span className={`badge ${quote.approved ? 'ok' : ''}`}>{quote.approved ? t('approved') : t('draft')}</span>
-      </div>
+        <strong className="hero-total">{formatMoney(quoteTotals(quote.lines, quote.vatRate).total)}</strong>
+      </Hero>
       {quote.approved ? (
         <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} onDetailed={(detailed) => update({ detailed })} />
       ) : (
         <>
           <LanguagePicker quote={quote} update={update} />
-          <section>
+          <Fold icon="deadline" title={t('quoteData')} open={!quoteDescription(quote).trim() || !quote.durationDays}
+            summary={`${formatDate(quote.date)}${quote.durationDays ? ` · ${t('durationDays')}: ${quote.durationDays}` : ''}`}>
             {lang === 'ca'
               ? <Text label={t('descriptionCa')} multiline value={quote.descriptionCa ?? ''} onChange={(descriptionCa) => update({ descriptionCa })} />
               : <Text label={t('descriptionEs')} multiline value={quote.description} onChange={(description) => update({ description })} />}
@@ -318,14 +321,15 @@ export function QuoteScreen({ id }: { id: string }) {
               <Text label={t('startDate')} type="date" value={quote.startDate} onChange={(startDate) => update({ startDate })} />
               <Days label={t('durationDays')} value={quote.durationDays} onChange={(durationDays) => update({ durationDays })} />
             </div>
-          </section>
+          </Fold>
           <section>
             <h2>{t('lines')}</h2>
             <DetailedCheck quote={quote} onChange={(detailed) => update({ detailed })} />
             {quote.lines.map((line) => (
               <LineCard key={line.id} line={line} lang={lang} detailed={!!quote.detailed} rooms={site.rooms}
-                onChange={(p) => update({ lines: quote.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) })}
-                onDelete={() => confirm(t('confirmDelete')) && update({ lines: quote.lines.filter((l) => l.id !== line.id) })} />
+                onChange={(p) => update((now) => ({ lines: now.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) }))}
+                onDelete={(from) => confirm(t('confirmDelete')) &&
+                  demolish(from, () => update((now) => ({ lines: now.lines.filter((l) => l.id !== line.id) })))} />
             ))}
             <LineDictation rooms={site.rooms} onAdd={(added) => update((now) => ({ lines: [...now.lines, ...added] }))} />
             {picking ? (
@@ -350,10 +354,9 @@ export function QuoteScreen({ id }: { id: string }) {
             </div>
           )}
           <button className="primary wide" disabled={missing.length > 0} onClick={approve}>{t('approve')}</button>
-          <button className="link danger" onClick={async () => {
+          <button className="link danger" onClick={() => {
             if (!confirm(t('confirmDelete'))) return
-            await db.quotes.delete(id)
-            location.hash = `#/site/${site.id}`
+            demolish(null, async () => { await db.quotes.delete(id); location.hash = `#/site/${site.id}` })
           }}>{t('delete')}: {quote.number}</button>
         </>
       )}

@@ -4,10 +4,11 @@ import { knownMaterials, lineMaterials, materialCost, packsFor, priceFromList } 
 import { formatMoney, formatQty } from '../domain/number'
 import { MATERIAL_UNITS, PACKS, SIZE_UNITS, type Material, type MessageLang, type QuoteLine } from '../domain/types'
 import { useT } from '../i18n'
+import { demolish } from './demolish'
 import { Decimal, Field, Text, useUnit } from './common'
 
 function MaterialCard({ material: m, line, lang, onChange, onDelete }: {
-  material: Material; line: QuoteLine; lang: MessageLang; onChange: (p: Partial<Material>) => void; onDelete: () => void
+  material: Material; line: QuoteLine; lang: MessageLang; onChange: (p: Partial<Material>) => void; onDelete: (from: Element) => void
 }) {
   const t = useT()
   const unit = useUnit()
@@ -45,7 +46,7 @@ function MaterialCard({ material: m, line, lang, onChange, onDelete }: {
         <p><button onClick={() => onChange({ qty: packs })}>{t('packsNeeded')} {formatQty(line.qty!)} {unit('m2')}: {formatQty(packs)}</button></p>
       )}
       <div className="title-row">
-        <button className="link danger" onClick={onDelete}>{t('delete')}</button>
+        <button className="link danger" onClick={(e) => onDelete(e.currentTarget)}>{t('delete')}</button>
         <strong>{cost === null ? '—' : formatMoney(cost)}</strong>
       </div>
     </div>
@@ -76,7 +77,7 @@ export function Materials({ line, lang, onChange }: {
       {materials.map((m) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
           onChange={(p) => set(materials.map((x) => (x.id === m.id ? { ...x, ...p } : x)))}
-          onDelete={() => confirm(t('confirmDelete')) && set(materials.filter((x) => x.id !== m.id))} />
+          onDelete={(from) => confirm(t('confirmDelete')) && demolish(from, () => set(materials.filter((x) => x.id !== m.id)))} />
       ))}
       <Field label={t('addMaterial')}>
         {(id) => (

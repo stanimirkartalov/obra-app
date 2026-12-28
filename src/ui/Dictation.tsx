@@ -9,6 +9,7 @@ import type { QuoteLine, Room } from '../domain/types'
 import { useT } from '../i18n'
 import { activeRecording, recordClip, type Clip } from '../recorder'
 import { useStore } from '../store'
+import { Working } from './layout'
 import { useUnit } from './common'
 import { AiErrorNote } from './Visit'
 
@@ -115,7 +116,7 @@ function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onA
   )
   if (step === 'working') return (
     <div className="card dictation">
-      <p role="status">{t('dictateWorking')}</p>
+      <Working>{t('dictateWorking')}</Working>
       <button onClick={reset}>{t('cancel')}</button>
     </div>
   )

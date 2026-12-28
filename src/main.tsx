@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { registerSW } from 'virtual:pwa-register'
 import { db } from './db'
 import { LangContext, useT, type Key } from './i18n'
+import { ClientList, ClientScreen, NewSite } from './ui/Clients'
+import { Icon, type IconName } from './ui/layout'
 import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
@@ -24,6 +26,9 @@ function useHash() {
 
 function Screen({ route, id }: { route: string; id: string }) {
   if (route === 'site') return <SiteScreen key={id} id={id} />
+  if (route === 'new') return <NewSite />
+  if (route === 'clients') return <ClientList />
+  if (route === 'client') return <ClientScreen key={id} id={id} />
   if (route === 'quote') return <QuoteScreen key={id} id={id} />
   if (route === 'protocol') return <ProtocolScreen key={id} id={id} />
   if (route === 'team') return <TeamScreen />
@@ -54,8 +59,9 @@ function Shell() {
     return () => removeEventListener('unhandledrejection', onFail)
   }, [])
 
-  const nav: [string, Key, boolean][] = [
-    ['#/', 'sites', !['team', 'week', 'prices', 'settings'].includes(route)],
+  const nav: [string, Key & IconName, boolean][] = [
+    ['#/', 'sites', !['clients', 'client', 'team', 'week', 'prices', 'settings'].includes(route)],
+    ['#/clients', 'clients', ['clients', 'client'].includes(route)],
     ['#/team', 'team', ['team', 'week'].includes(route)],
     ['#/prices', 'prices', route === 'prices'],
     ['#/settings', 'settings', route === 'settings'],
@@ -64,7 +70,7 @@ function Shell() {
     <>
       <nav>
         {nav.map(([href, key, active]) => (
-          <a key={key} href={href} aria-current={active ? 'page' : undefined}>{t(key)}</a>
+          <a key={key} href={href} aria-current={active ? 'page' : undefined}><Icon name={key} />{t(key)}</a>
         ))}
       </nav>
       <RecordingBar />
@@ -72,7 +78,7 @@ function Shell() {
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
         {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
-        <Screen route={route} id={id} />
+        <div className="screen" key={hash}><Screen route={route} id={id} /></div>
       </main>
     </>
   )

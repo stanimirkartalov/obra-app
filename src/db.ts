@@ -1,8 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { BackupData } from './domain/backup'
+import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Photo, type PriceItem, type Protocol, type Quote, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
+import { emptyCompany, type AudioChunk, type Client, type ClientRecord, type Photo, type PriceItem, type Protocol, type Quote, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -15,6 +16,7 @@ export const db = new Dexie('obra-app') as Dexie & {
   protocols: EntityTable<Protocol, 'id'>
   workers: EntityTable<Worker, 'id'>
   shifts: EntityTable<Shift, 'id'>
+  clients: EntityTable<ClientRecord, 'id'>
 }
 
 db.version(1).stores({
@@ -37,6 +39,12 @@ db.version(4).stores({ shifts: 'id, date, workerId, siteId' })
 
 export const newId = () => crypto.randomUUID()
 
+db.version(5).stores({ clients: 'id, name', sites: 'id, createdAt, clientId' }).upgrade(async (tx) => {
+  const { sites, clients } = linkClients(await tx.table('sites').toArray(), [], newId)
+  await tx.table('clients').bulkAdd(clients)
+  await tx.table('sites').bulkPut(sites)
+})
+
 db.on('populate', () => {
   db.settings.add({
     key: 'main',
@@ -48,14 +56,49 @@ db.on('populate', () => {
   db.prices.bulkAdd(samplePrices.map((p) => ({ ...p, id: newId() })))
 })
 
-export async function createSite(): Promise<string> {
-  const id = newId()
-  await db.sites.add({
-    id, client: { name: '', taxId: '', phone: '', email: '' },
-    address: '', notes: '', rooms: [], createdAt: new Date().toISOString(),
+const contact = ({ name, taxId, phone, email }: Client): Client => ({ name, taxId, phone, email })
+
+/** Без клиент създава нов, празен. */
+export const createSite = (clientId?: string) =>
+  db.transaction('rw', db.sites, db.clients, async () => {
+    const now = new Date().toISOString()
+    let client = clientId ? await db.clients.get(clientId) : undefined
+    if (!client) {
+      client = { id: newId(), name: '', taxId: '', phone: '', email: '', createdAt: now }
+      await db.clients.add(client)
+    }
+    const id = newId()
+    await db.sites.add({ id, clientId: client.id, client: contact(client), address: '', notes: '', rooms: [], createdAt: now })
+    return id
   })
-  return id
+
+/** Единственото място, което променя данни на клиент: във всичките му обекти наведнъж. */
+export const updateClient = (id: string, patch: Partial<Client>) =>
+  db.transaction('rw', db.clients, db.sites, async () => {
+    await db.clients.update(id, patch)
+    await db.sites.where('clientId').equals(id).modify((s) => { s.client = { ...s.client, ...patch } })
+  })
+
+/** Празен клиент без обекти не се пази. */
+async function dropBlankClient(id: string) {
+  const client = await db.clients.get(id)
+  if (client && isBlank(client) && !(await db.sites.where('clientId').equals(id).count())) await db.clients.delete(id)
 }
+
+/** Премества обекта към съществуващ клиент. */
+export const assignClient = (siteId: string, clientId: string) =>
+  db.transaction('rw', db.clients, db.sites, async () => {
+    const [site, client] = [await db.sites.get(siteId), await db.clients.get(clientId)]
+    if (!site || !client) return
+    await db.sites.update(siteId, { clientId, client: contact(client) })
+    await dropBlankClient(site.clientId)
+  })
+
+/** Клиент с обекти не се трие, за да не изчезне историята му. */
+export const deleteClient = (id: string) =>
+  db.transaction('rw', db.clients, db.sites, async () => {
+    if (!(await db.sites.where('clientId').equals(id).count())) await db.clients.delete(id)
+  })
 
 export const deleteRecording = (id: string) =>
   db.transaction('rw', db.recordings, db.audioChunks, async () => {
@@ -105,7 +148,9 @@ export const deleteSite = (id: string) =>
     await db.shifts.where('siteId').equals(id).delete()
     await db.photos.where('siteId').equals(id).delete()
     await db.quotes.where('siteId').equals(id).delete()
+    const site = await db.sites.get(id)
     await db.sites.delete(id)
+    if (site) await dropBlankClient(site.clientId)
   })
 
 /** Броячът се пази отделно, за да не се повтори номер след изтрита оферта. */
@@ -127,6 +172,7 @@ export const createQuote = (siteId: string) =>
 /** Без аудиото: то е временно и се изтрива след протокола. */
 export const readAll = (): Promise<BackupData> =>
   db.transaction('r', db.tables, async () => ({
+    clients: await db.clients.toArray(),
     sites: await db.sites.toArray(),
     photos: await db.photos.toArray(),
     prices: await db.prices.toArray(),
@@ -142,6 +188,7 @@ export const replaceAll = (data: BackupData) =>
   db.transaction('rw', db.tables, async () => {
     const current = await db.settings.toArray()
     await Promise.all(db.tables.map((t) => t.clear()))
+    await db.clients.bulkAdd(data.clients)
     await db.sites.bulkAdd(data.sites)
     await db.photos.bulkAdd(data.photos)
     await db.prices.bulkAdd(data.prices)
