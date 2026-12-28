@@ -67,7 +67,7 @@ const backup = obj({
   clients: list(obj({ id, name: str, taxId: str, phone: str, email: str, createdAt: str })),
   sites: list(obj({
     id, clientId: optional(id), client, address: str, notes: str, createdAt: str,
-    startDate: optional(date), endDate: optional(date), done: optional(oneOf([true, false])),
+    startDate: optional(date), endDate: optional(date), doneDate: optional(date), done: optional(oneOf([true, false])),
     priority: optional(oneOf([true, false])), workerIds: optional(list(id)),
     rooms: list(obj({ id, kind: oneOf(ROOM_KINDS), name: str, area: intOrNull, notes: str,
       perimeter: optional(intOrNull), height: optional(intOrNull) })),

@@ -90,7 +90,7 @@ const bg = {
   workers: 'Работници', schedule: 'График', prevWeek: 'Предишна седмица', nextWeek: 'Следваща седмица', today: 'днес', todayTeam: 'Днес', copyDay: 'Повтори последния ден с график', addSite: '+ Обект', wholeWeek: 'Цялата седмица', nothingPlanned: 'Няма график.', sendWhatsapp: 'Прати по WhatsApp', weekGreeting: 'Здравей, {name}! Графикът ти за {week}:',
   team: 'Екип', addWorker: 'Нов работник', trade: 'Специалност', noWorkers: 'Още няма работници. Натиснете „Нов работник“.', notAssigned: 'Не е разпределен.', assignSites: 'Разпредели по обекти', confirmDeleteWorker: 'Да изтрия ли работника? Ще бъде махнат и от обектите.', goTeam: 'Добавете работници в „Екип“.',
   priority: 'Приоритет',
-  deadline: 'Срок', siteStart: 'Начало', siteEnd: 'Крайна дата', siteDone: 'Обектът е завършен', finished: 'Завършен', until: 'до',
+  deadline: 'Срок', siteStart: 'Начало', siteEnd: 'Крайна дата', finishSite: 'Завършен и предаден', reopenSite: 'Отвори отново', finishedOn: 'Завършен и предаден на', doneDate: 'Дата на предаване', siteDone: 'Обектът е завършен', finished: 'Завършен', until: 'до',
   badDeadline: 'Крайната дата е преди началото.', deadlineHint: 'Синьо: има време. Жълто: мина половината. Червено: остават 30% или по-малко. Без начало се брои от създаването на обекта.',
   daysLeft: 'Остават {n} дни', dayLeft: 'Остава 1 ден', dueToday: 'Срокът е днес', daysLate: 'Просрочен с {n} дни', dayLate: 'Просрочен с 1 ден',
 }
@@ -186,7 +186,7 @@ const es: Record<Key, string> = {
   workers: 'Trabajadores', schedule: 'Planificación', prevWeek: 'Semana anterior', nextWeek: 'Semana siguiente', today: 'hoy', todayTeam: 'Hoy', copyDay: 'Repetir el último día planificado', addSite: '+ Obra', wholeWeek: 'Toda la semana', nothingPlanned: 'Sin planificar.', sendWhatsapp: 'Enviar por WhatsApp', weekGreeting: 'Hola, {name}. Tu planificación del {week}:',
   team: 'Equipo', addWorker: 'Nuevo trabajador', trade: 'Especialidad', noWorkers: 'Todavía no hay trabajadores. Pulsa «Nuevo trabajador».', notAssigned: 'Sin asignar.', assignSites: 'Asignar a obras', confirmDeleteWorker: '¿Eliminar al trabajador? También se quitará de las obras.', goTeam: 'Añade trabajadores en «Equipo».',
   priority: 'Prioridad',
-  deadline: 'Plazo', siteStart: 'Inicio', siteEnd: 'Fecha límite', siteDone: 'La obra está terminada', finished: 'Terminada', until: 'hasta el',
+  deadline: 'Plazo', siteStart: 'Inicio', siteEnd: 'Fecha límite', finishSite: 'Terminada y entregada', reopenSite: 'Reabrir', finishedOn: 'Terminada y entregada el', doneDate: 'Fecha de entrega', siteDone: 'La obra está terminada', finished: 'Terminada', until: 'hasta el',
   badDeadline: 'La fecha límite es anterior al inicio.', deadlineHint: 'Azul: hay tiempo. Amarillo: ha pasado la mitad. Rojo: queda el 30 % o menos. Sin inicio, se cuenta desde la creación de la obra.',
   daysLeft: 'Quedan {n} días', dayLeft: 'Queda 1 día', dueToday: 'El plazo termina hoy', daysLate: '{n} días de retraso', dayLate: '1 día de retraso',
 }

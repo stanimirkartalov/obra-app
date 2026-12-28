@@ -25,7 +25,7 @@ function useDeadline() {
   const t = useT()
   const today = useToday()
   return (site: Site) => {
-    if (site.done) return { level: 'done', text: t('finished') }
+    if (site.done) return { level: 'done', text: site.doneDate ? `${t('finishedOn')} ${formatDate(site.doneDate)}` : t('finished') }
     if (!site.endDate) return null
     const d = deadline(siteStart(site), site.endDate, today)
     if (!d) return null
@@ -47,8 +47,9 @@ export function SiteList() {
     const shifts = await db.shifts.where('date').equals(today).toArray()
     const workers = await db.workers.orderBy('name').toArray()
     const sites = await db.sites.orderBy('createdAt').reverse().toArray()
-    // Приоритетните са най-отгоре; завършените вече не са спешни.
-    sites.sort((a, b) => Number(isPriority(b)) - Number(isPriority(a)))
+    // Приоритетните са най-отгоре, а завършените най-отдолу.
+    const rank = (s: Site) => (s.done ? 2 : isPriority(s) ? 0 : 1)
+    sites.sort((a, b) => rank(a) - rank(b))
     return Promise.all(sites.map(async (site) => ({
       site,
       todayTeam: workers.filter((w) => shifts.some((x) => x.siteId === site.id && x.workerId === w.id)).map((w) => w.name).join(', '),
@@ -173,6 +174,7 @@ export function SiteScreen({ id }: { id: string }) {
   }
   const setRoom = (roomId: string, patch: Partial<Room>) =>
     update({ rooms: site.rooms.map((r) => (r.id === roomId ? { ...r, ...patch } : r)) })
+  const setDone = (done: boolean) => update({ done, doneDate: done ? todayIso() : '' })
   const status = statusOf(site)
   const badDeadline = !!site.endDate && site.endDate < siteStart(site)
   const area = site.rooms.reduce((sum, r) => sum + (r.area ?? 0), 0)
@@ -184,6 +186,7 @@ export function SiteScreen({ id }: { id: string }) {
         {status && <span className={`due-${status.level}`}><span className="due">{status.text}</span></span>}
         <CallButton phone={client.phone} />
         {!isBlank(client) && <a className="button" href={`#/client/${site.clientId}`}>{t('history')}</a>}
+        <button className="button" onClick={() => setDone(!site.done)}>{site.done ? t('reopenSite') : `✓ ${t('finishSite')}`}</button>
       </Hero>
       <Fold icon="clients" title={t('clientAndAddress')} open={!client.name.trim() || !site.address.trim()}
         summary={[client.phone, client.email].filter(Boolean).join(' · ')}>
@@ -219,9 +222,10 @@ export function SiteScreen({ id }: { id: string }) {
           <span>{t('priority')}</span>
         </label>
         <label className="check">
-          <input type="checkbox" checked={!!site.done} onChange={(e) => update({ done: e.target.checked })} />
+          <input type="checkbox" checked={!!site.done} onChange={(e) => setDone(e.target.checked)} />
           <span>{t('siteDone')}</span>
         </label>
+        {site.done && <Text label={t('doneDate')} type="date" value={site.doneDate ?? ''} onChange={(doneDate) => update({ doneDate })} />}
         <p className="muted">{t('deadlineHint')}</p>
       </Fold>
       <Fold icon="team" title={t('team')} open={false}

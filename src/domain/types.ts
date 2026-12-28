@@ -49,6 +49,8 @@ export interface Site {
   startDate?: string
   endDate?: string
   done?: boolean
+  /** Кога е завършен и предаден; липсва при обекти, отбелязани преди да има дата. */
+  doneDate?: string
   priority?: boolean
   workerIds?: string[]
 }

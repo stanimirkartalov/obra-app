@@ -74,10 +74,11 @@ textarea { resize: vertical; field-sizing: content; }
 .due-ok .due { background: #1f5f99; color: #fff; }
 .due-half .due { background: #f5c518; color: var(--ink); }
 .due-late .due { background: #b3261e; color: #fff; }
-.due-done .due { background: #dde3e8; color: var(--ink); }
+.due-done .due { background: #1e7a46; color: #fff; }
 .sites .due-ok { background: #e8f1fa; border-color: #9dc0e0; }
 .sites .due-half { background: #fff8dc; border-color: #e3bd3a; }
 .sites .due-late { background: #fdebe9; border-color: #dd958f; }
+.sites .due-done { background: #e3f4ea; border-color: #8cc9a5; }
 .worker h2 { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .worker details { margin: 0; }
 .worker summary { display: list-item; padding: 10px 0; }

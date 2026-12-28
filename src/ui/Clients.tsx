@@ -141,7 +141,7 @@ export function ClientScreen({ id }: { id: string }) {
             <li key={s.id}>
               <a href={`#/site/${s.id}`}>
                 <strong>{s.address || t('noAddress')}</strong>
-                <small>{formatDate(todayIso(new Date(s.createdAt)))}{s.done && ` · ${t('finished')}`}</small>
+                <small>{formatDate(todayIso(new Date(s.createdAt)))}{s.done && ` · ${s.doneDate ? `${t('finishedOn')} ${formatDate(s.doneDate)}` : t('finished')}`}</small>
               </a>
             </li>
           ))}
