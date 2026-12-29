@@ -9,7 +9,7 @@ import { whatsappUrl } from '../domain/whatsapp'
 import { useT } from '../i18n'
 import { buildOnce } from './build'
 import { Decimal, Loading, Text } from './common'
-import { Fold } from './layout'
+import { Fold, More } from './layout'
 import { removeItem } from './remove'
 
 /** Преглежда се и се изпраща от майстора; приложението не праща нищо само. */
@@ -93,7 +93,7 @@ export function Payments({ site }: { site: Site }) {
           </li>
         ))}
       </ul>
-      <h3>{t('newPayment')}</h3>
+      <More title={`+ ${t('newPayment')}`}>
       {remaining > 0 && (
         <div className="chips">
           {!payments.length && [30, 50].map((n) => (
@@ -117,6 +117,7 @@ export function Payments({ site }: { site: Site }) {
         <Text label={t('paymentNote')} value={note} onChange={setNote} />
       </div>
       <button className="primary" disabled={!amount || !date} onClick={() => void add()}>{t('addPayment')}</button>
+      </More>
       {approved > 0 && (writing
         ? <ClientMessage site={site} onClose={() => setWriting(false)} />
         : <p><button onClick={() => setWriting(true)}>{t('paymentsMessage')}</button></p>)}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { animationsOff, dbStuck, openWindows, readStalls, setAnimationsOff, version } from '../health'
+import { Fold } from './layout'
 import { useT } from '../i18n'
 import { useStore } from '../store'
 
@@ -43,13 +44,12 @@ export function Diagnostics() {
   const t = useT()
   const [off, setOff] = useState(animationsOff())
   return (
-    <section>
-      <h2>{t('diagnostics')}</h2>
+    <Fold icon="diagnostics" title={t('diagnostics')} open={false}>
       <label className="check">
         <input type="checkbox" checked={!off} onChange={(e) => { setAnimationsOff(!e.target.checked); setOff(!e.target.checked) }} />
         <span>{t('animations')}</span>
       </label>
       <Report />
-    </section>
+    </Fold>
   )
 }

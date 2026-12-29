@@ -48,7 +48,7 @@ function Screen({ route, id, worker }: { route: string; id: string; worker: bool
   if (route === 'job') return <JobLink key={id} code={id} />
   if (route === 'jobs') return <JobsScreen />
   if (route === 'request') return <RequestScreen key={id} code={id} />
-  if (route === 'settings') return <SettingsScreen />
+  if (route === 'settings') return <SettingsScreen key={id} part={id} />
   return worker ? <JobsScreen home /> : <SiteList />
 }
 
@@ -124,7 +124,7 @@ function Shell() {
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
         <AutoBackupNote />
-        {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
+        {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings/backup">{t('backupDue')}</a></p>}
         <div className="screen" key={`${hash} ${version}`}><Screen route={route} id={id} worker={worker} /></div>
       </main>
       <UndoBar />

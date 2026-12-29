@@ -15,7 +15,7 @@ import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
 import { build, buildOnce } from './build'
 import { removeItem } from './remove'
-import { Fold, Hero, Icon } from './layout'
+import { Fold, Folds, Hero, Icon, More } from './layout'
 import { moneyBySite, Payments } from './Money'
 import { leftToBuy, shoppingBySite, urgentLeft } from './Shopping'
 import { Recordings } from './Visit'
@@ -157,7 +157,7 @@ function Photos({ siteId }: { siteId: string }) {
     }
   }
   return (
-    <Fold icon="photos" title={t('photos')} summary={photos?.length || ''}>
+    <Fold icon="photos" title={t('photos')} open={false} state={photos?.length ? 'done' : undefined} summary={photos?.length || ''}>
       <div className="photos">
         {photos?.map((p, i) => (
           <button key={p.id} onClick={() => setOpenId(p.id)}><PhotoImage photo={p} alt={`${t('photo')} ${i + 1}`} /></button>
@@ -203,6 +203,10 @@ export function SiteScreen({ id }: { id: string }) {
   const setDone = (done: boolean) => update({ done, doneDate: done ? todayIso() : '' })
   const status = statusOf(site)
   const badDeadline = !!site.endDate && site.endDate < siteStart(site)
+  // Подсказва се само първата непопълнена част, за да е ясно какво следва.
+  const filled = { clients: !!client.name.trim() && !!site.address.trim(), rooms: site.rooms.some((r) => r.area), quotes: !!quotes?.length }
+  const next = quotes && !site.done && (Object.keys(filled) as (keyof typeof filled)[]).find((k) => !filled[k])
+  const stateOf = (k: keyof typeof filled) => (filled[k] ? 'done' : k === next ? 'next' : undefined)
   const area = site.rooms.reduce((sum, r) => sum + (r.area ?? 0), 0)
 
   return (
@@ -212,10 +216,11 @@ export function SiteScreen({ id }: { id: string }) {
         {status && <span className={`due-${status.level}`}><span className="due">{status.text}</span></span>}
         <CallButton phone={client.phone} />
         {!isBlank(client) && <a className="button" href={`#/client/${site.clientId}`}>{t('history')}</a>}
-        <button className="button" onClick={() => setDone(!site.done)}>{site.done ? t('reopenSite') : `✓ ${t('finishSite')}`}</button>
       </Hero>
-      <Fold icon="clients" title={t('clientAndAddress')} open={!client.name.trim() || !site.address.trim()}
-        summary={[client.phone, client.email].filter(Boolean).join(' · ')}>
+      <Folds>
+      <h2 className="step"><span>1</span>{t('stepVisit')}</h2>
+      <Fold icon="clients" title={t('clientAndAddress')} open={!client.name.trim()} state={stateOf('clients')}
+        summary={site.address || client.phone}>
         {linking ? (
           <>
             <ClientPicker except={site.clientId} onPick={async (c) => {
@@ -228,15 +233,74 @@ export function SiteScreen({ id }: { id: string }) {
           </>
         ) : (
           <>
-            <div className="grid">
-              <ClientFields client={client} onChange={setClient} />
-              <Text label={t('siteAddress')} value={site.address} onChange={(address) => update({ address })} />
-            </div>
-            <Text label={t('notes')} multiline value={site.notes} onChange={(notes) => update({ notes })} />
+            <ClientFields client={client} onChange={setClient}
+              address={<Text label={t('siteAddress')} value={site.address} onChange={(address) => update({ address })} />}
+              notes={<Text label={t('notes')} multiline value={site.notes} onChange={(notes) => update({ notes })} />} />
             <button className="link" onClick={() => setLinking(true)}>{t('linkClient')}</button>
           </>
         )}
       </Fold>
+      <Fold icon="rooms" title={t('rooms')} open={false} state={stateOf('rooms')}
+        summary={site.rooms.length ? `${site.rooms.length}${area > 0 ? ` · ${t('totalArea')} ${formatQty(area)} ${unit('m2')}` : ''}` : ''}>
+        <RoomDictation rooms={site.rooms} onAdd={(changes) => build('.fold.small', () => update((now) => ({ rooms: applyRooms(now.rooms, changes) })))} />
+        <Folds name="rooms">
+        {site.rooms.map((room, i) => (
+          <Fold small key={room.id} id={room.id} open={!room.area} title={`${t(room.kind)}${room.name && ` (${room.name})`}`}
+            summary={room.area ? `${formatQty(room.area)} ${unit('m2')}` : t('noArea')}>
+            <div className="grid four">
+              <Field label={t('roomKind')}>
+                {(fid) => (
+                  <select id={fid} value={room.kind} onChange={(e) => setRoom(room.id, { kind: e.target.value as RoomKind })}>
+                    {ROOM_KINDS.map((k) => <option key={k} value={k}>{t(k)}</option>)}
+                  </select>
+                )}
+              </Field>
+              <Decimal label={t('area')} value={room.area} onChange={(v) => setRoom(room.id, { area: v })} />
+            </div>
+            <More title={t('moreRoom')}>
+            <div className="grid three">
+              <Decimal label={t('perimeter')} value={room.perimeter ?? null} onChange={(v) => setRoom(room.id, { perimeter: v })} />
+              <Decimal label={t('height')} value={room.height === undefined ? DEFAULT_HEIGHT : room.height} onChange={(v) => setRoom(room.id, { height: v })} />
+            </div>
+              <Text label={t('roomName')} value={room.name} onChange={(name) => setRoom(room.id, { name })} />
+              <Text label={t('notes')} value={room.notes} onChange={(notes) => setRoom(room.id, { notes })} />
+            </More>
+            <button className="link danger" onClick={(e) => removeItem({
+              question: t('confirmDelete'), from: e.currentTarget,
+              name: `${t(room.kind)}${room.name && ` (${room.name})`}${room.area ? ` · ${formatQty(room.area)} ${unit('m2')}` : ''}`,
+              remove: () => update((now) => ({ rooms: now.rooms.filter((r) => r.id !== room.id) })),
+              restore: () => restoreRoom(id, room, i),
+            })}>
+              {t('delete')}
+            </button>
+          </Fold>
+        ))}
+        </Folds>
+        <button onClick={() => buildOnce('.fold.small', () => update({
+          rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
+            height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
+        }))}>{t('addRoom')}</button>
+      </Fold>
+      <Photos siteId={id} />
+      <Recordings siteId={id} />
+      <h2 className="step"><span>2</span>{t('stepQuote')}</h2>
+      <Fold icon="quotes" title={t('quotes')} open={false} state={stateOf('quotes')}
+        summary={quotes?.length ? quotes.map((q) => `${q.number} · ${formatMoney(quoteTotals(q.lines, q.vatRate).total)}`).slice(-2).join(', ') : ''}>
+        <ul className="list">
+          {quotes?.map((q) => (
+            <li key={q.id}>
+              <a href={`#/quote/${q.id}`}>
+                <strong>{q.number}</strong>
+                <span>{formatMoney(quoteTotals(q.lines, q.vatRate).total)}</span>
+                <small>{q.approved ? t('approved') : t('draft')}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <button className="primary" onClick={() => buildOnce('.hero', async () => { location.hash = `#/quote/${await createQuote(id)}` })}>{t('newQuote')}</button>
+      </Fold>
+      <Payments site={site} />
+      <h2 className="step"><span>3</span>{t('stepWork')}</h2>
       <Fold icon="deadline" title={t('deadline')} open={false} summary={status?.text ?? t('notSet')}>
         <div className="grid">
           <Text label={t('siteStart')} type="date" value={site.startDate ?? ''} onChange={(startDate) => update({ startDate })} />
@@ -267,58 +331,8 @@ export function SiteScreen({ id }: { id: string }) {
           </label>
         ))}
       </Fold>
-      <Fold icon="rooms" title={t('rooms')}
-        summary={site.rooms.length ? `${site.rooms.length}${area > 0 ? ` · ${t('totalArea')} ${formatQty(area)} ${unit('m2')}` : ''}` : ''}>
-        <RoomDictation rooms={site.rooms} onAdd={(changes) => build('.fold.small', () => update((now) => ({ rooms: applyRooms(now.rooms, changes) })))} />
-        {site.rooms.map((room, i) => (
-          <Fold small key={room.id} open={!room.area} title={`${t(room.kind)}${room.name && ` (${room.name})`}`}
-            summary={room.area ? `${formatQty(room.area)} ${unit('m2')}` : t('noArea')}>
-            <div className="grid">
-              <Field label={t('roomKind')}>
-                {(fid) => (
-                  <select id={fid} value={room.kind} onChange={(e) => setRoom(room.id, { kind: e.target.value as RoomKind })}>
-                    {ROOM_KINDS.map((k) => <option key={k} value={k}>{t(k)}</option>)}
-                  </select>
-                )}
-              </Field>
-              <Decimal label={t('area')} value={room.area} onChange={(v) => setRoom(room.id, { area: v })} />
-              <Decimal label={t('perimeter')} value={room.perimeter ?? null} onChange={(v) => setRoom(room.id, { perimeter: v })} />
-              <Decimal label={t('height')} value={room.height === undefined ? DEFAULT_HEIGHT : room.height} onChange={(v) => setRoom(room.id, { height: v })} />
-              <Text label={t('roomName')} value={room.name} onChange={(name) => setRoom(room.id, { name })} />
-              <Text label={t('notes')} value={room.notes} onChange={(notes) => setRoom(room.id, { notes })} />
-            </div>
-            <button className="link danger" onClick={(e) => removeItem({
-              question: t('confirmDelete'), from: e.currentTarget,
-              name: `${t(room.kind)}${room.name && ` (${room.name})`}${room.area ? ` · ${formatQty(room.area)} ${unit('m2')}` : ''}`,
-              remove: () => update((now) => ({ rooms: now.rooms.filter((r) => r.id !== room.id) })),
-              restore: () => restoreRoom(id, room, i),
-            })}>
-              {t('delete')}
-            </button>
-          </Fold>
-        ))}
-        <button onClick={() => buildOnce('.fold.small', () => update({
-          rooms: [...site.rooms, { id: newId(), kind: 'kitchen', name: '', area: null, notes: '', perimeter: null,
-            height: site.rooms.at(-1)?.height ?? DEFAULT_HEIGHT }],
-        }))}>{t('addRoom')}</button>
-      </Fold>
-      <Photos siteId={id} />
-      <Recordings siteId={id} />
-      <Fold icon="quotes" title={t('quotes')} summary={quotes?.length || ''}>
-        <ul className="list">
-          {quotes?.map((q) => (
-            <li key={q.id}>
-              <a href={`#/quote/${q.id}`}>
-                <strong>{q.number}</strong>
-                <span>{formatMoney(quoteTotals(q.lines, q.vatRate).total)}</span>
-                <small>{q.approved ? t('approved') : t('draft')}</small>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <button className="primary" onClick={() => buildOnce('.hero', async () => { location.hash = `#/quote/${await createQuote(id)}` })}>{t('newQuote')}</button>
-      </Fold>
-      <Payments site={site} />
+      </Folds>
+      <button className={site.done ? 'wide' : 'wide finish'} onClick={() => setDone(!site.done)}>{site.done ? t('reopenSite') : `✓ ${t('finishSite')}`}</button>
       <button className="link danger" onClick={() => removeItem({
         question: t('confirmDeleteSite'), name: [client.name || t('unnamed'), site.address].filter(Boolean).join(', '), from: null,
         remove: async () => {

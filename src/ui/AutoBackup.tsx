@@ -22,7 +22,7 @@ export function AutoBackupNote() {
       <small>{t('autoNoAskHelp')}</small>
     </p>
   )
-  if (status === 'failed') return <p className="note warn" role="alert"><a href="#/settings">{t('autoFailed')}</a></p>
+  if (status === 'failed') return <p className="note warn" role="alert"><a href="#/settings/backup">{t('autoFailed')}</a></p>
   return null
 }
 
