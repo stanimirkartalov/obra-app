@@ -60,9 +60,14 @@ export interface Worker {
   name: string
   trade: string
   phone: string
+  /** Номер на цвета в календара; дава се веднъж и не се сменя. */
+  color?: number
 }
 
 /** Работник на обект в даден ден. id се съставя от трите полета, за да няма повторения. */
+/** Половин ден; без него е целият. */
+export type DayPart = 'am' | 'pm'
+
 export interface Shift {
   id: string
   date: string
@@ -70,6 +75,7 @@ export interface Shift {
   siteId: string
   /** Какво да се свърши, всяка задача на нов ред. */
   tasks?: string
+  part?: DayPart
 }
 
 /** Материал, който не стига. by е датата, за която трябва, или празно. */
@@ -89,6 +95,7 @@ export interface Job {
   phone: string
   address: string
   tasks: { text: string; done: boolean }[]
+  part?: DayPart
   need: Need[]
   needId: string
   sent: boolean

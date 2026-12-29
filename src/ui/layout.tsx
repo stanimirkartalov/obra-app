@@ -79,8 +79,8 @@ export function Folds({ name = '', start = '', children }: { name?: string; star
  * Част от екрана, която се отваря и затваря. Обобщението се вижда и когато е затворена.
  * Иконата дава и цвета, за да се познава темата от пръв поглед.
  */
-export function Fold({ title, icon, id = icon ?? '', summary, state, open: initial = true, force = false, small = false, children }: {
-  title: ReactNode; icon?: IconName; id?: string; summary?: ReactNode; state?: 'done' | 'next' | undefined
+export function Fold({ title, icon, mark, id = icon ?? '', summary, state, open: initial = true, force = false, small = false, children }: {
+  title: ReactNode; icon?: IconName; mark?: ReactNode; id?: string; summary?: ReactNode; state?: 'done' | 'next' | undefined
   open?: boolean; force?: boolean; small?: boolean; children: ReactNode
 }) {
   const t = useT()
@@ -103,6 +103,7 @@ export function Fold({ title, icon, id = icon ?? '', summary, state, open: initi
       <Heading>
         <button ref={head} aria-expanded={open} onClick={toggle}>
           {icon && <span className="fold-icon"><Icon name={icon} /></span>}
+          {mark}
           <span className="fold-title">{title}{summary != null && summary !== '' && <span className="fold-summary">{summary}</span>}</span>
           {state === 'done' && <span className="fold-done" role="img" aria-label={t('filled')}><Icon name="check" /></span>}
           {state === 'next' && !open && <span className="fold-next">{t('fillIn')}</span>}

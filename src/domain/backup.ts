@@ -105,8 +105,8 @@ const backup = obj({
     transcript: str, messageLang: oneOf(MESSAGE_LANGS),
     questions: list(obj({ id, text: str, done: oneOf([true, false]) })),
   })),
-  workers: list(obj({ id, name: str, trade: str, phone: str })),
-  shifts: list(obj({ id, date: (v) => v !== '' && date(v), workerId: id, siteId: id, tasks: optional(str) })),
+  workers: list(obj({ id, name: str, trade: str, phone: str, color: optional(int) })),
+  shifts: list(obj({ id, date: (v) => v !== '' && date(v), workerId: id, siteId: id, tasks: optional(str), part: optional(oneOf(['am', 'pm'])) })),
   payments: list(obj({
     id, siteId: id, date: (v) => v !== '' && date(v), amount: (v) => int(v) && v !== 0, kind: oneOf(PAYMENT_KINDS), note: str, createdAt: str,
   })),
@@ -114,7 +114,7 @@ const backup = obj({
   jobs: list(obj({
     id, siteId: id, date: (v) => v !== '' && date(v), at: int, worker: str, phone: str, address: str, needId: id,
     need: list(obj({ text: str, urgent: oneOf([true, false]), by: date })),
-    sent: oneOf([true, false]), tasks: list(obj({ text: str, done: oneOf([true, false]) })),
+    sent: oneOf([true, false]), tasks: list(obj({ text: str, done: oneOf([true, false]) })), part: optional(oneOf(['am', 'pm'])),
   })),
   requests: list(obj({ id, siteId: id, worker: str, text: str, urgent: oneOf([true, false]), by: date, createdAt: str, bought: oneOf([true, false]) })),
   settings: list(settings),

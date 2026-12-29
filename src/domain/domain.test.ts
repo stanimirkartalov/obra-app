@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BackupError, createBackup, readBackup, type BackupData } from './backup'
 import { parsePriceCsv, toPriceCsv } from './csv'
 import { formatMoney, parseHundredths, toInput } from './number'
-import { addDays, divRound, lineTotals, missingFields, quoteTotals, weekOf } from './quote'
+import { addDays, divRound, lineTotals, missingFields, monthGrid, quoteTotals, shiftMonth, weekOf } from './quote'
 import { catalanName, samplePrices } from './samplePrices'
 import { emptyCompany, type Quote, type QuoteLine } from './types'
 
@@ -67,6 +67,14 @@ it('седмицата е от понеделник до неделя, и пре
   const week = weekOf('2026-12-28')
   expect([week[0], week[6], week.length]).toEqual(['2026-12-28', '2027-01-03', 7])
   expect(weekOf('2027-01-03')).toEqual(week)
+})
+
+it('календарът на месеца е от цели седмици', () => {
+  const at = (d: string) => { const g = monthGrid(d); return [g[0], g.at(-1), g.length] }
+  expect(at('2026-12-29')).toEqual(['2026-11-30', '2027-01-03', 35])
+  expect(at('2027-02-10')).toEqual(['2027-02-01', '2027-02-28', 28])
+  expect(at('2027-05-31')).toEqual(['2027-04-26', '2027-06-06', 42])
+  expect([shiftMonth('2026-12-31', 1), shiftMonth('2027-01-31', -1), shiftMonth('2027-01-31', 1)]).toEqual(['2027-01-01', '2026-12-01', '2027-02-01'])
 })
 
 const quote = (): Quote => ({

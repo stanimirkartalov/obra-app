@@ -71,6 +71,20 @@ export function weekOf(isoDate: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(isoDate, i - weekday))
 }
 
+/** Дните в календара за месеца на датата: цели седмици, затова има и дни от съседните месеци. */
+export function monthGrid(isoDate: string): string[] {
+  const month = isoDate.slice(0, 7)
+  const days: string[] = []
+  for (let monday = weekOf(`${month}-01`)[0]; !days.length || monday.slice(0, 7) === month; monday = addDays(monday, 7)) days.push(...weekOf(monday))
+  return days
+}
+
+/** Първият ден от месеца преди или след този на датата. */
+export function shiftMonth(isoDate: string, months: number): string {
+  const [year, month] = isoDate.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10)
+}
+
 export function formatDate(isoDate: string): string {
   return isoDate.split('-').reverse().join('/')
 }
