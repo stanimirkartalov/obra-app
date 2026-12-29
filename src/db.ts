@@ -151,9 +151,10 @@ export const addShiftDays = (from: Shift, dates: string[]) =>
 /** Записва и цветовете, за да останат същите при нов или изтрит работник. */
 export const saveWorker = (worker: Worker) =>
   db.transaction('rw', db.workers, async () => {
-    await db.workers.put(worker)
+    // Цветовете на другите се смятат преди промяната, за да не ги размести новоизбраният.
     const colors = workerColors(await db.workers.toArray())
     await db.workers.toCollection().modify((w) => { w.color = colors.get(w.id) })
+    await db.workers.put(worker)
   })
 
 /** Другият обект в същия ден отива в другата половина. */

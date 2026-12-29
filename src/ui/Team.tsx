@@ -3,7 +3,7 @@ import { removeItem } from './remove'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteWorker, newId, setAssigned, restoreAssigned, saveWorker } from '../db'
-import { workerColors } from '../domain/shifts'
+import { WORKER_COLORS, workerColors } from '../domain/shifts'
 import { whatsappUrl } from '../domain/whatsapp'
 import type { Site, Worker } from '../domain/types'
 import { useT } from '../i18n'
@@ -11,16 +11,19 @@ import { CallButton, initials } from './Clients'
 import { Fold, Folds, More } from './layout'
 import { TeamTabs, Text, useToday } from './common'
 
-function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; onClose: () => void }) {
+function Editor({ worker, workers, isNew, onClose }: { worker: Worker; workers: Worker[]; isNew: boolean; onClose: () => void }) {
   const t = useT()
   const [draft, setDraft] = useState(worker)
   const set = (p: Partial<Worker>) => setDraft((d) => ({ ...d, ...p }))
   const name = draft.name.trim()
+  const colors = workerColors(isNew ? [...workers, worker] : workers)
+  const color = draft.color ?? colors.get(worker.id)!
+  const sameColor = workers.filter((w) => w.id !== worker.id && colors.get(w.id) === color)
   return (
     <form className="card" onSubmit={async (e) => {
       e.preventDefault()
       if (!name) return
-      const save = async () => { await saveWorker({ ...draft, name }); onClose() }
+      const save = async () => { await saveWorker({ ...draft, name, color }); onClose() }
       await (isNew ? build('.worker', save) : save())
     }}>
       <div className="grid">
@@ -28,6 +31,21 @@ function Editor({ worker, isNew, onClose }: { worker: Worker; isNew: boolean; on
         <Text label={t('tradeLabel')} value={draft.trade} onChange={(trade) => set({ trade })} />
         <Text label={t('phone')} type="tel" value={draft.phone} onChange={(phone) => set({ phone })} />
       </div>
+      <fieldset className="swatches">
+        <legend>{t('color')}</legend>
+        {Array.from({ length: WORKER_COLORS }, (_, i) => {
+          const taken = workers.filter((w) => w.id !== worker.id && colors.get(w.id) === i)
+          return (
+            <button key={i} type="button" data-person={i} aria-pressed={color === i} onClick={() => set({ color: i })}
+              aria-label={`${t('color')} ${i + 1}${taken.length ? `, ${t('colorTaken')}: ${taken.map((w) => w.name).join(', ')}` : ''}`}>
+              {color === i ? '✓' : taken.length > 0 && initials(taken[0].name)}
+            </button>
+          )
+        })}
+        {sameColor.length > 0
+          ? <small role="status">{t('thisColor')} {t('colorTaken')}: {sameColor.map((w) => w.name).join(', ')}</small>
+          : workers.some((w) => w.id !== worker.id) && <small className="muted">{t('colorHint')}</small>}
+      </fieldset>
       <div className="actions">
         <button className="primary" disabled={!name}>{t('save')}</button>
         <button type="button" onClick={onClose}>{t('cancel')}</button>
@@ -62,7 +80,7 @@ export function TeamScreen() {
   const [editing, setEditing] = useState<Worker | null>(null)
   if (!workers || !sites) return null
   const isNew = !!editing && !workers.some((w) => w.id === editing.id)
-  const editor = editing && <Editor key={editing.id} worker={editing} isNew={isNew} onClose={() => setEditing(null)} />
+  const editor = editing && <Editor key={editing.id} worker={editing} workers={workers} isNew={isNew} onClose={() => setEditing(null)} />
   return (
     <>
       <div className="title-row">
