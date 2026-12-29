@@ -1,14 +1,15 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addRequests, db, newId, savePlan, shareTasks } from '../db'
 import { byUrgency, filled, mergeDay, readPlan, readRequest, requestCode, requestRows, toLines, type RequestLink } from '../domain/jobs'
-import { formatDate } from '../domain/quote'
+import { formatDate, weekOf } from '../domain/quote'
 import { byTime } from '../domain/shifts'
-import { whatsappUrl } from '../domain/whatsapp'
 import type { Job, Need, Shift } from '../domain/types'
 import { LangContext, useT } from '../i18n'
 import { Loading, Text, useRecord, useToday, useUnit } from './common'
-import { Fold } from './layout'
+import { Calendar } from './Calendar'
+import { Hero, Icon } from './layout'
+import { inAppBrowser, Send } from './Send'
 import { formatQty } from '../domain/number'
 
 export const linkTo = (route: 'job' | 'request', code: string) => `${location.origin}${location.pathname}#/${route}/${code}`
@@ -93,7 +94,7 @@ export function ShiftTasks({ shift, name }: { shift: Shift; name: string }) {
   )
 }
 
-function JobCard({ job, onChange }: { job: Job; onChange: (patch: Partial<Job>) => void }) {
+function JobCard({ job, tone, onChange }: { job: Job; tone: number; onChange: (patch: Partial<Job>) => void }) {
   const t = useT()
   const items = filled(job.need)
   const setNeed = (need: Need[]) => onChange({ need, sent: false })
@@ -101,11 +102,16 @@ function JobCard({ job, onChange }: { job: Job; onChange: (patch: Partial<Job>) 
   const link = linkTo('request', requestCode({ id: job.needId, siteId: job.siteId, place: job.address, worker: job.worker, items }))
   const message = [t('needMessage').replace('{name}', job.worker).replace('{place}', job.address), ...items.toSorted(byUrgency).map((i) =>
     `- ${i.text}${i.urgent ? ` (${t('urgent')})` : ''}${i.by ? `, ${t('neededBy')} ${formatDate(i.by)}` : ''}`), '', `${t('needOpen')} ${link}`].join('\n')
+  const done = job.tasks.filter((x) => x.done).length
   return (
-    <section className="card">
-      <h3>{job.part && `${t(job.part)}: `}{job.address || t('unnamed')}</h3>
-      {job.address && <p><a className="button" href={mapUrl(job.address)} target="_blank" rel="noopener noreferrer">{t('openMap')}</a></p>}
-      {job.tasks.length === 0 && <p className="muted">{t('noTasks')}</p>}
+    <section className="card job" data-site={tone}>
+      <header>
+        <span className="job-part">{t(job.part ?? 'wholeDay')}</span>
+        <h3>{job.address || t('unnamed')}</h3>
+        {job.address && <a className="button" href={mapUrl(job.address)} target="_blank" rel="noopener noreferrer"><Icon name="sites" />{t('openMap')}</a>}
+      </header>
+      <div className="job-title"><h4>{t('whatToDo')}</h4>{job.tasks.length > 0 && <span className={done === job.tasks.length ? 'all' : ''}>{done} / {job.tasks.length}</span>}</div>
+      {job.tasks.length === 0 ? <p className="muted">{t('noTasks')}</p> : <progress value={done} max={job.tasks.length} aria-label={t('whatToDo')} />}
       {job.tasks.map((task, i) => (
         <label key={task.text} className={`check buy ${task.done ? 'bought' : ''}`}>
           <input type="checkbox" checked={task.done}
@@ -113,31 +119,41 @@ function JobCard({ job, onChange }: { job: Job; onChange: (patch: Partial<Job>) 
           <span><strong>{task.text}</strong></span>
         </label>
       ))}
-      <h3>{t('needLabel')}</h3>
-      {job.need.map((n, i) => (
-        <div className="need" key={i}>
-          <Text label={`${t('needWhat')} ${i + 1}`} value={n.text} onChange={(text) => setRow(i, { text })} />
-          <Text label={t('needWhen')} type="date" value={n.by} onChange={(by) => setRow(i, { by })} />
-          <label className="check"><input type="checkbox" checked={n.urgent} onChange={(e) => setRow(i, { urgent: e.target.checked })} /><span>{t('urgent')}</span></label>
-          <button aria-label={`${t('delete')}: ${n.text || i + 1}`} onClick={() => setNeed(job.need.toSpliced(i, 1))}>✕</button>
+      <div className="job-need">
+        <div className="job-title">
+          <h4>{t('needLabel')}</h4>
+          {job.sent && <span className="all">✓ {t('needSent')}</span>}
         </div>
-      ))}
-      <div className="actions">
-        {!job.sent && <button onClick={() => setNeed([...job.need, { text: '', urgent: false, by: '' }])}>{t('needRow')}</button>}
-        {items.length > 0 && !job.sent && (
-          <a className="button primary" href={whatsappUrl(job.phone, message)} target="_blank" rel="noopener noreferrer"
-            onClick={() => onChange({ sent: true })}>{t('needSend')}</a>
+        {job.sent ? (
+          <>
+            <ul>{items.toSorted(byUrgency).map((n) => <li key={n.text} className="need-line">{n.text} <NeedWhen need={n} /></li>)}</ul>
+            <div className="actions">
+              <button onClick={() => onChange({ sent: false })}>{t('needAgain')}</button>
+              <button onClick={() => onChange({ need: [], needId: newId(), sent: false })}>{t('needNew')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            {job.need.map((n, i) => (
+              <div className="need" key={i}>
+                <Text label={`${t('needWhat')} ${i + 1}`} value={n.text} onChange={(text) => setRow(i, { text })} />
+                <Text label={t('needWhen')} type="date" value={n.by} onChange={(by) => setRow(i, { by })} />
+                <label className="check"><input type="checkbox" checked={n.urgent} onChange={(e) => setRow(i, { urgent: e.target.checked })} /><span>{t('urgent')}</span></label>
+                <button aria-label={`${t('delete')}: ${n.text || i + 1}`} onClick={() => setNeed(job.need.toSpliced(i, 1))}>✕</button>
+              </div>
+            ))}
+            <button className="add-need" onClick={() => setNeed([...job.need, { text: '', urgent: false, by: '' }])}>{t('needRow')}</button>
+            {items.length > 0 && <Send text={message} phone={job.phone} label={t('needSend')} onSent={() => onChange({ sent: true })} />}
+          </>
         )}
-        {job.sent && <button onClick={() => onChange({ sent: false })}>{t('needAgain')}</button>}
-        {job.sent && <button onClick={() => onChange({ need: [], needId: newId(), sent: false })}>{t('needNew')}</button>}
       </div>
     </section>
   )
 }
 
-function SavedJob({ id }: { id: string }) {
+function SavedJob({ id, tone }: { id: string; tone: number }) {
   const [job, update] = useRecord(db.jobs, id)
-  return job ? <JobCard job={job} onChange={update} /> : null
+  return job ? <JobCard job={job} tone={tone} onChange={update} /> : null
 }
 
 function useDayTitle() {
@@ -146,28 +162,51 @@ function useDayTitle() {
     `${new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`))}, ${formatDate(iso)}`
 }
 
-/** На телефон без свои обекти това е началният екран. */
-export function JobsScreen({ home = false }: { home?: boolean }) {
+/** Екранът на работника: две седмици с цвят за всеки обект, а отдолу избраният ден. */
+function JobsView({ jobs, card }: { jobs: Job[]; card: (job: Job, tone: number) => ReactNode }) {
   const t = useT()
   const title = useDayTitle()
   const today = useToday()
-  const jobs = useLiveQuery(() => db.jobs.orderBy('date').toArray())
-  if (!jobs) return <Loading value={undefined} />
-  const dates = [...new Set(jobs.map((j) => j.date))]
-  const next = dates.filter((d) => d >= today)
-  const past = dates.filter((d) => d < today).toReversed()
-  const cards = (date: string) => jobs.filter((j) => j.date === date).sort(byTime).map((j) => <SavedJob key={`${j.id} ${j.at}`} id={j.id} />)
+  const [picked, setPicked] = useState('')
+  const sorted = jobs.toSorted(byTime)
+  const next = sorted.find((j) => j.date >= today)?.date
+  const day = picked || next || today
+  const [start, setStart] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const sites = [...new Set(sorted.map((j) => j.siteId))]
+  const tone = (j: Job) => sites.indexOf(j.siteId) % 8
+  const of = (date: string) => sorted.filter((j) => j.date === date)
+  const now = of(today)
+  const tasks = now.flatMap((j) => j.tasks)
+  const later = sorted.find((j) => j.date > day)?.date
+  const worker = jobs.reduce((a, b) => (b.at > a.at ? b : a)).worker
   return (
     <>
-      {!home && <a className="back" href="#/">‹ {t('sites')}</a>}
-      <h1>{t('myJobs')}</h1>
-      {next.length === 0 && <p className="empty">{t('noJobs')}</p>}
-      {next.slice(0, 1).map((d) => <div key={d}><h2 className="day-title">{title(d)}{d === today && ` · ${t('today')}`}</h2>{cards(d)}</div>)}
-      {next.slice(1).map((d) => (
-        <Fold key={d} icon="deadline" title={title(d)} open={false} summary={jobs.filter((j) => j.date === d).map((j) => j.address).join(', ')}>{cards(d)}</Fold>
-      ))}
-      {past.length > 0 && <h2 className="group">{t('pastJobs')}</h2>}
-      {past.map((d) => <Fold key={d} title={title(d)} open={false}>{cards(d)}</Fold>)}
+      <Hero eyebrow={t('myJobs')} title={worker ? t('hello').replace('{name}', worker) : t('myJobs')}
+        subtitle={now.length ? `${t('todayTeam')}: ${now.map((j) => j.address || t('unnamed')).join(' + ')}${tasks.length ? ` · ${t('tasksDone')} ${tasks.filter((x) => x.done).length} / ${tasks.length}` : ''}` : t('freeToday')} />
+      <Calendar className="card" fortnight month={start || weekOf(day)[0]} onMonth={setStart} onPick={setPicked} isOn={(d) => d === day}
+        mark={(d) => of(d).length} markLabel={t('sites')}
+        extra={(d) => of(d).map((j) => <u key={j.id} data-site={tone(j)} />)} />
+      <h2 className="day-title" ref={heading}>{title(day)}{day === today && ` · ${t('today')}`}</h2>
+      {of(day).length === 0 && <p className="empty">{t('freeDay')}</p>}
+      {of(day).map((j) => card(j, tone(j)))}
+      {later && <button className="next-day" onClick={() => { setPicked(later); setStart(''); heading.current?.scrollIntoView({ block: 'start' }) }}>{t('nextDay')} {title(later)} ›</button>}
+    </>
+  )
+}
+
+/** На телефон без свои обекти това е началният екран. */
+export function JobsScreen({ home = false }: { home?: boolean }) {
+  const t = useT()
+  const jobs = useLiveQuery(() => db.jobs.orderBy('date').toArray())
+  const boss = useLiveQuery(async () => await db.sites.count() + await db.clients.count() > 0)
+  if (!jobs) return <Loading value={undefined} />
+  return (
+    <>
+      {!home && boss && <a className="back" href="#/">‹ {t('sites')}</a>}
+      {jobs.length === 0 ? <><h1>{t('myJobs')}</h1><p className="empty">{t('noJobs')}</p></>
+        : <JobsView jobs={jobs} card={(j, tone) => <SavedJob key={`${j.id} ${j.at}`} id={j.id} tone={tone} />} />}
+      {inAppBrowser && <p className="note">{t('inAppHint')}</p>}
       {home && <p className="muted"><a href="#/new">{t('ownSites')}</a></p>}
     </>
   )
@@ -176,8 +215,8 @@ export function JobsScreen({ home = false }: { home?: boolean }) {
 /** Отворен линк със задачи. На телефона на майстора само показва какво ще види работникът. */
 export function JobLink({ code }: { code: string }) {
   const t = useT()
-  const title = useDayTitle()
   const link = useMemo(() => readPlan(code), [code])
+  const [saved, setSaved] = useState(false)
   const [preview, setPreview] = useState<Job[] | null>(null)
   useEffect(() => {
     if (!link) return
@@ -185,21 +224,19 @@ export function JobLink({ code }: { code: string }) {
       const own = (await db.sites.bulkGet(link.days.flatMap((d) => d.places).map((p) => p.siteId))).some(Boolean)
       if (own) return setPreview(link.days.flatMap((d) => mergeDay({ ...link, ...d }, [], newId)!))
       await savePlan(link)
-      location.replace('#/jobs')
+      // Вътре в Messenger адресът остава, за да може същият линк да се отвори в истинския браузър.
+      if (inAppBrowser) setSaved(true)
+      else location.replace('#/jobs')
     })()
   }, [link])
   if (!link) return <p className="note warn" role="alert">{t('badLink')}</p>
+  if (saved) return <JobsScreen />
   if (!preview) return <Loading value={undefined} />
   return (
     <>
       <p className="note">{t('jobPreview')}</p>
-      <h1>{t('myJobs')}</h1>
-      {preview.map((job, i) => (
-        <div key={job.id}>
-          {job.date !== preview[i - 1]?.date && <h2 className="day-title">{title(job.date)}</h2>}
-          <JobCard job={job} onChange={(patch) => setPreview((all) => all!.with(i, { ...all![i], ...patch }))} />
-        </div>
-      ))}
+      <JobsView jobs={preview} card={(job, tone) => <JobCard key={job.id} job={job} tone={tone}
+        onChange={(patch) => setPreview((all) => all!.map((j) => (j.id === job.id ? { ...j, ...patch } : j)))} />} />
     </>
   )
 }
