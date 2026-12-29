@@ -218,6 +218,13 @@ export function moveTo(d: Drawing, id: string, x: number, y: number): Module[] {
     // Горен, минал през хладилник, би го избутал върху долните; тогава търси свободно място.
     if (sound(d, items)) return items
   }
+  const spot = freeSpot(d, me, x, y)
+  return spot ? d.items.map((m) => (m.id === id ? { ...m, ...spot } : m)) : d.items
+}
+
+/** Най-близкото място, където елементът не застъпва друг; близо до ръб се залепва. */
+function freeSpot(d: Drawing, me: Module, x: number, y: number): { x: number; y: number } | null {
+  const { id } = me
   const side = sideOf(me)
   const others = onWall(d.items, side).filter((m) => m.id !== id)
   // Ако друг вече излиза от стената, и този може да стигне до него; екранът и без това предупреждава.
@@ -243,8 +250,7 @@ export function moveTo(d: Drawing, id: string, x: number, y: number): Module[] {
     const far = Math.abs(px - tx) + Math.abs(py - ty)
     if ((!best || far < best.far) && fits(px, py)) best = { x: px, y: py, far }
   }
-  const spot = best
-  return spot ? d.items.map((m) => (m.id === id ? { ...m, x: spot.x, y: spot.y } : m)) : d.items
+  return best && { x: best.x, y: best.y }
 }
 
 /** С бутон: разменя мястото със съседа, а без съсед отива до стената. */
@@ -339,13 +345,18 @@ const mm = (v: number | null, min: number, max: number) => {
   return n >= min && n <= max ? n : null
 }
 
-/** Подрежда казаното отляво надясно. Познатите пазят мерките и празнините си, освен ако не е казано друго. */
+/**
+ * Нов чертеж се подрежда отляво надясно. В започнат се променя само казаното: останалите елементи не мърдат,
+ * освен ако нов или по-широк съсед ги избута.
+ */
 export function applyDictation(d: Drawing, said: DictatedDrawing, newId: () => string): Drawing {
-  const old = [...d.items].sort(byX)
-  const gapBefore = (m: Module) => m.x - Math.max(corners(d, sideOf(m), m)[0], ...old.filter((o) => o.id !== m.id && o.side === m.side && crossY(o, m) && o.x < m.x).map(right))
   const used = new Set<string>()
-  const rows = said.items.slice(0, 60).map((s) => {
-    const known = s.n === null ? undefined : d.items[s.n]
+  const rows = said.items.slice(0, 60).map((spoken) => {
+    const known = spoken.n === null ? undefined : d.items[spoken.n]
+    // Повторено „над“ за елемент, който вече е там, не е местене.
+    const over = spoken.above === null ? undefined : said.items[spoken.above]
+    const overNow = over && over.n !== null ? d.items[over.n] : undefined
+    const s = known && overNow && known.side === overNow.side && crossX(known, overNow) ? { ...spoken, above: null } : spoken
     const before = known && !used.has(known.id) ? known : undefined
     if (before) used.add(before.id)
     // Друг вид на познат елемент: височината и дълбочината са на новия вид.
@@ -381,34 +392,28 @@ export function applyDictation(d: Drawing, said: DictatedDrawing, newId: () => s
   const next: Drawing = { ...d, wall: mm(said.wall, 300, 30000) ?? d.wall, ceiling: mm(said.ceiling, 1500, 6000) ?? d.ceiling, items: [] }
   const sideWall = mm(said.sideWall ?? null, 300, 30000) ?? d.sideWall
   if (sideWall) next.sideWall = sideWall
+  if (d.items.length) return { ...next, items: amend({ ...next, items: d.items }, rows) }
   const done = next.items
   const put = (m: Module, gap: number) => {
     m.x = Math.max(corners(next, sideOf(m), m)[0], ...done.filter((o) => o.side === m.side && crossY(o, m)).map(right)) + gap
     done.push(m)
   }
-  const gapOf = ({ s, before, m }: (typeof rows)[number]) =>
-    mm(s.gap, 0, 10000) ?? (before && before.side === m.side ? Math.max(0, gapBefore(before)) : 0)
+  const gapOf = ({ s }: Row) => mm(s.gap, 0, 10000) ?? 0
   // Главната стена е първа, защото страничните започват след нейния ъгъл.
   for (const side of SIDES) {
     const own = rows.filter((r) => sideOf(r.m) === side)
     for (const r of own) if (onFloor(r.m)) put(r.m, gapOf(r))
     // Нова спалня: леглото с шкафчетата застава по средата на стената.
-    if (side === 'back' && !d.items.length && next.wall && done.some((m) => m.kind === 'bed') && own.every((r) => r.s.gap === null && r.m.kind !== 'door')) {
+    if (side === 'back' && next.wall && done.some((m) => m.kind === 'bed') && own.every((r) => r.s.gap === null && r.m.kind !== 'door')) {
       const free = next.wall - Math.max(...done.map(right))
       if (free > 0) for (const m of done) m.x += Math.floor(free / 20) * 10
     }
     for (const r of own) {
-      const { s, before, m, width } = r
+      const { s, m, width } = r
       if (onFloor(m)) continue
-      // Горен, който вече е стоял точно над долен, остава над него и след преместване.
-      const under = s.above !== null ? rows[s.above]?.m
-        : before && rows.find((o) => o.before && onFloor(o.before) && o.before.side === before.side && o.before.x === before.x)?.m
+      const under = s.above !== null ? rows[s.above]?.m : undefined
       if (under && onFloor(under) && under.side === m.side && s.gap === null) {
-        if (width === null && (m.kind === 'upper' || m.kind === 'hood') && (s.above !== null || before?.w === rows.find((o) => o.m === under)?.before?.w)) {
-          m.w = under.w
-          if (under.guess) m.guess = true
-          else delete m.guess
-        }
+        if (width === null) matchWidth(m, under)
         m.x = under.x
         if (!done.some((o) => o.side === m.side && crossX(o, m) && crossY(o, m))) { done.push(m); continue }
       }
@@ -416,6 +421,114 @@ export function applyDictation(d: Drawing, said: DictatedDrawing, newId: () => s
     }
   }
   return next
+}
+
+interface Row { s: DictatedModule; before: Module | undefined; m: Module; width: number | null }
+const isUpper = (m: Module) => m.kind === 'upper' || m.kind === 'hood'
+function matchWidth(m: Module, under: Module) {
+  if (!isUpper(m)) return
+  m.w = under.w
+  if (under.guess) m.guess = true
+  else delete m.guess
+}
+
+/** Поправка на започнат чертеж. */
+function amend(d: Drawing, rows: Row[]): Module[] {
+  const said = new Map(rows.flatMap((r) => (r.before ? [[r.before.id, r] as const] : [])))
+  let items = d.items.filter((m) => said.has(m.id))
+  const now = () => ({ ...d, items })
+  const get = (id: string) => items.find((m) => m.id === id)!
+  const set = (id: string, patch: Partial<Module>) => { items = items.map((m) => (m.id === id ? { ...m, ...patch } : m)) }
+  // Горните точно над долен вървят с него, ако той мръдне или се разшири.
+  const pairs = items.filter(isUpper).flatMap((u) => {
+    const under = items.find((f) => onFloor(f) && f.side === u.side && f.x === u.x && f.w === u.w)
+    return under ? [{ id: u.id, under }] : []
+  })
+  const touched = new Set<string>()
+  const layer = (m: Module) => items.filter((o) => o.side === m.side && onFloor(o) === onFloor(m) && o.id !== m.id)
+  /** Освобождава място: само застъпените съседи отдясно в същия ред се отместват. */
+  const push = (id: string) => {
+    let end = right(get(id))
+    for (const o of layer(get(id)).filter((o) => crossY(o, get(id)) && o.x + o.w / 2 >= get(id).x).sort(byX)) {
+      if (o.x >= end) break
+      set(o.id, { x: end })
+      end += o.w
+    }
+  }
+
+  for (const { before, m, s } of rows) {
+    if (!before) continue
+    const { x: _, side, w, ...rest } = m
+    set(before.id, { top: undefined, doors: undefined, leaves: undefined, guess: undefined, ...rest })
+    if (w !== before.w) {
+      const grow = w - before.w
+      const row = layer(before).filter((o) => crossY(o, before) && o.x >= right(before))
+      set(before.id, { w })
+      // Долният ред остава плътен; горен шкаф не мести нищо, което не му пречи.
+      if (onFloor(before)) row.forEach((o) => set(o.id, { x: o.x + grow }))
+      else push(before.id)
+      touched.add(before.id)
+    }
+    if (side !== before.side && s.above === null) { items = toWall(now(), before.id, side ?? 'back'); touched.add(before.id) }
+  }
+
+  // Преместените спрямо другите: всички извън най-дългата поредица, запазила реда си.
+  for (const side of SIDES) for (const floor of [true, false]) {
+    const row = rows.filter((r) => r.before && r.before.side === r.m.side && sideOf(r.m) === side && onFloor(r.before) === floor && r.s.above === null)
+    const at = (r: Row) => r.before!.x
+    const chains: Row[][] = []
+    row.forEach((r, i) => {
+      const best = chains.slice(0, i).filter((c) => at(c.at(-1)!) <= at(r)).sort((a, b) => b.length - a.length)[0] ?? []
+      chains.push([...best, r])
+    })
+    const still = [...chains].sort((a, b) => b.length - a.length)[0] ?? []
+    row.forEach((r, i) => {
+      if (still.includes(r)) return
+      const id = r.before!.id
+      const before = new Set(row.slice(0, i).map((o) => o.before!.id))
+      const wrong = () => layer(get(id)).filter((o) => crossY(o, get(id)) && row.some((q) => q.before!.id === o.id))
+      for (let k = 0; k < row.length; k++) {
+        const x = get(id).x
+        const by = wrong().some((o) => !before.has(o.id) && o.x < x) ? -1 : wrong().some((o) => before.has(o.id) && o.x > x) ? 1 : 0
+        if (!by) break
+        items = step(now(), id, by)
+      }
+      touched.add(id)
+    })
+  }
+
+  // Нови елементи и такива, казани над друг.
+  rows.forEach((r, i) => {
+    const { s, before, width } = r
+    if (before && s.above === null && s.gap === null) return
+    const under = s.above !== null ? rows[s.above]?.m : undefined
+    const base = under && get(under.id)
+    const m: Module = before ? { ...get(before.id), side: base ? base.side : get(before.id).side, y: r.m.y, h: r.m.h } : { ...r.m }
+    if (base && onFloor(base)) {
+      if (width === null && !before) matchWidth(m, base)
+      m.x = base.x
+    } else {
+      const previous = rows.slice(0, i).reverse().map((o) => get(o.m.id)).find((o) => o && o.side === m.side && onFloor(o) === onFloor(m) && crossY(o, m))
+      // Горен без казано място отива след последния горен, а не в началото.
+      m.x = (previous ? right(previous) : corners(now(), sideOf(m), m)[0]) + (mm(s.gap, 0, 10000) ?? 0)
+    }
+    items = [...items.filter((o) => o.id !== m.id), m]
+    if (!base) push(m.id)
+    if (check(now()).overlaps.some((pair) => pair.some((o) => o.id === m.id))) {
+      const spot = freeSpot(now(), m, m.x, m.y)
+      if (spot) set(m.id, spot)
+    }
+    touched.add(m.id)
+  })
+
+  const free = items
+  for (const { id, under } of pairs) {
+    const f = items.find((m) => m.id === under.id)
+    if (f && f.side === under.side && !touched.has(id) && (f.x !== under.x || f.w !== under.w)) set(id, { x: f.x, w: f.w })
+  }
+  // Ако следването би застъпило нещо, горните остават където са били.
+  if (check(now()).overlaps.length > check({ ...d, items: free }).overlaps.length) items = free
+  return rows.flatMap((r) => items.filter((m) => m.id === r.m.id))
 }
 
 /** Плотът върху долните шкафове, които са един до друг. */

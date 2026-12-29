@@ -98,6 +98,30 @@ describe('чертеж', () => {
       expect(items.every((i) => i.x >= 0 && i.x + i.w <= 3000 && i.y >= 0 && i.y + i.h <= 2500)).toBe(true)
     }
   })
+  it('поправка на един горен не мести останалите (висок шкаф между тях)', () => {
+    const d: Drawing = { ...empty, wall: 4500, items: ([
+      ['drawers', 0, 0, 600, 860], ['dishwasher', 600, 0, 450, 860], ['sink', 1050, 0, 600, 860], ['washer', 1650, 0, 600, 850], ['tall', 2250, 0, 600, 1950],
+      ['upper', 0, 1450, 1200, 900], ['upper', 1200, 1450, 600, 900], ['upper', 1800, 1450, 450, 900], ['upper', 2250, 1950, 600, 350],
+    ] as const).map(([kind, x, y, w, h], i) => ({ id: `k${i}`, kind, x, y, w, h, d: 350 })) }
+    const all = (o: Record<number, Partial<DictatedModule>> = {}) => d.items.map((m, n) => say(m.kind === 'sink' ? 'base' : m.kind, null, { n, ...o[n] }))
+    const place = (items: Drawing['items']) => items.map((m) => [m.id, m.x, m.y, m.w])
+    const fix = (items: DictatedModule[]) => applyDictation(d, { wall: null, ceiling: null, items }, newId).items
+    const doors = fix(all({ 5: { doors: 'horizontal', leaves: 2 } }))
+    expect(place(doors)).toEqual(place(d.items))
+    expect(doors[5]).toMatchObject({ doors: 'horizontal', leaves: 2 })
+    // Повторено „над“ също не мести.
+    expect(place(fix(all({ 6: { above: 2 }, 8: { above: 4 } })))).toEqual(place(d.items))
+    // Махнат елемент оставя другите на място.
+    expect(place(fix(all().filter((_, i) => i !== 6)))).toEqual(place(d.items.filter((_, i) => i !== 6)))
+    // Нов долен в края, другите стоят.
+    const added = fix([...all().slice(0, 5), say('base', 60), ...all().slice(5)])
+    expect(place(added.filter((m) => m.id.startsWith('k')))).toEqual(place(d.items))
+    expect(added[5]).toMatchObject({ x: 2850, y: 0 })
+    // Нов горен без място не избутва никого и не застъпва.
+    const upper = fix([...all(), say('upper', 60)])
+    expect(place(upper.slice(0, 9))).toEqual(place(d.items))
+    expect(check({ ...d, items: upper }).overlaps).toEqual([])
+  })
   it('бутоните разменят съседите и там, и обратно', () => {
     const [a] = kitchen.items
     const items = step(kitchen, a.id, 1)
