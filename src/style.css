@@ -264,3 +264,17 @@ main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .coffee-arm { animation: sip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 42.7% 56.9%; }
 .coffee-cup { animation: tip 4s cubic-bezier(.45,0,.3,1) infinite; transform-origin: 76.4% 66.9%; }
 .note.actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Преки пътища в списъка с обекти. */
+.shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.shortcuts a { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-weight: 650; text-decoration: none; }
+.shortcuts .icon { flex: none; color: var(--accent); }
+.shortcuts span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.shortcuts small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
+.debt { display: inline-block; justify-self: start; margin: 4px 0; padding: 4px 10px; border-radius: 6px; background: #b3261e; color: #fff; font-weight: 650; }
+.payments small, .buy small { display: block; }
+.payments .title-row { width: 100%; margin: 0; }
+.payments .title-row .danger { flex: none; margin: 0; }
+.card .check.buy { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.buy > span:nth-child(2) { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.buy.bought strong { text-decoration: line-through; font-weight: 400; color: var(--muted); }
+.long textarea { min-height: 330px; }
