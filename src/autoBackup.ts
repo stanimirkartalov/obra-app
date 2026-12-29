@@ -43,7 +43,8 @@ const save = (patch: Partial<State>) => {
 
 /** ask: телефонът иска разрешение отново; failed: папката я няма или няма място. */
 export const autoStatus = createStore<'ok' | 'busy' | 'ask' | 'failed'>('ok')
-export const canPickFolder = 'showDirectoryPicker' in window
+/** На Android Chrome забравя разрешението за папката при всяко отваряне, затова там копието само се сваля. */
+export const canPickFolder = 'showDirectoryPicker' in window && !/Android/.test(navigator.userAgent)
 
 const changedAt = () => Number(localStorage.getItem(CHANGED_KEY) ?? 0)
 const folderHandle = async () => (await local.handles.get('folder'))?.handle
@@ -131,7 +132,10 @@ export async function chooseFolder(): Promise<boolean> {
 }
 
 export async function useDownloads() {
-  save({ mode: 'download', folder: '', device: newDevice() })
+  // Копията в папката остават; оттук нататък тя не се пипа.
+  save({ mode: 'download', folder: '', done: [], pending: '', device: newDevice() })
+  autoStatus.set('ok')
+  await local.handles.clear()
   await backupNow()
 }
 
@@ -148,14 +152,21 @@ export async function turnOff() {
 }
 
 export function startAutoBackup() {
+  // Който вече е избрал папка на Android, минава на сваляне сам; първото копие е при първото докосване.
+  if (load().mode === 'folder' && !canPickFolder) {
+    save({ mode: 'download', folder: '', done: [], pending: '', last: 0 })
+    void local.handles.clear()
+  }
   const skipped = ['recordings', 'audioChunks'].map((t) => `idb://${db.name}/${t}/`)
   Dexie.on('storagemutated', (parts) => {
     if (Object.keys(parts).some((k) => k.startsWith(`idb://${db.name}/`) && !skipped.some((s) => k.startsWith(s))))
       localStorage.setItem(CHANGED_KEY, String(Date.now()))
   })
   addEventListener('storage', (e) => { if (e.key === KEY) autoState.set(load()) })
-  const check = (leaving = false) => {
+  const check = (leaving = false, tapped = false) => {
     const { mode, last } = load()
+    // Изтегляне без докосване може да бъде спряно от браузъра.
+    if (mode === 'download' && !tapped) return
     // Записът на разговор е по-важен; копието изчаква.
     if (mode === 'off' || activeRecording.get() || autoStatus.get() === 'busy') return
     if (Date.now() - failedAt < 30 * 60_000) return
@@ -168,6 +179,7 @@ export function startAutoBackup() {
     if (!folder) autoStatus.set('failed')
     else if (await folder.queryPermission({ mode: 'readwrite' }) !== 'granted') autoStatus.set('ask')
   })()
+  addEventListener('click', () => check(false, true))
   setInterval(() => { if (!document.hidden) check() }, 60_000)
   setTimeout(check, 15_000)
   document.addEventListener('visibilitychange', () => { if (document.hidden) check(true) })
