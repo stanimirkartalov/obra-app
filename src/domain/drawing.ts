@@ -203,6 +203,50 @@ export function move(d: Drawing, id: string, x: number): Module[] {
   })
 }
 
+/** Промяната не добавя застъпване. */
+const sound = (d: Drawing, items: Module[]) => check({ ...d, items }).overlaps.length <= check(d).overlaps.length
+
+/**
+ * Местене във всички посоки. На същата височина е обикновеното местене; иначе елементът отива на най-близкото
+ * свободно място, залепва до ръбовете на другите и не ги мести. Малко отклонение по височина не се брои.
+ */
+export function moveTo(d: Drawing, id: string, x: number, y: number): Module[] {
+  const me = d.items.find((m) => m.id === id)
+  if (!me) return d.items
+  if (Math.abs(y - me.y) < Math.max(60, Math.min(200, Math.abs(x - me.x) * 0.3))) {
+    const items = move(d, id, x)
+    // Горен, минал през хладилник, би го избутал върху долните; тогава търси свободно място.
+    if (sound(d, items)) return items
+  }
+  const side = sideOf(me)
+  const others = onWall(d.items, side).filter((m) => m.id !== id)
+  // Ако друг вече излиза от стената, и този може да стигне до него; екранът и без това предупреждава.
+  const wall = wallLength(d, side) === null ? null : Math.max(wallLength(d, side)!, ...others.map(right))
+  const top = Math.max(0, d.ceiling - me.h)
+  const round = (v: number) => Math.max(0, Math.round(v / 10) * 10)
+  const xs = others.flatMap((m) => [m.x, right(m), m.x - me.w, right(m) - me.w])
+  const [start, end] = corners(d, side, { ...me, y: 0, h: d.ceiling })
+  xs.push(0, start, ...(wall === null ? [] : [wall - me.w, wall - end - me.w]))
+  const ys = [0, top, ...others.flatMap((m) => [m.y, m.y + m.h, m.y - me.h, m.y + m.h - me.h, ...(onFloor(m) && canHaveTop(m.kind) ? [m.h + COUNTER] : [])])]
+  const fits = (px: number, py: number) => {
+    const at = { ...me, x: px, y: py }
+    const [from, to] = corners(d, side, at)
+    return px >= from && py >= 0 && py <= top && px + me.w <= (wall ?? (to ? span(d, side) : Infinity)) - to && !others.some((m) => crossX(m, at) && crossY(m, at))
+  }
+  const snap = (v: number, edges: number[]) => {
+    const near = edges.filter((e) => e >= 0 && Math.abs(e - v) <= 50).sort((a, b) => Math.abs(a - v) - Math.abs(b - v))[0]
+    return near ?? v
+  }
+  const [tx, ty] = [snap(round(x), xs), snap(Math.min(top, round(y)), ys)]
+  let best: { x: number; y: number; far: number } | null = null
+  for (const px of [tx, ...xs]) for (const py of [ty, ...ys]) {
+    const far = Math.abs(px - tx) + Math.abs(py - ty)
+    if ((!best || far < best.far) && fits(px, py)) best = { x: px, y: py, far }
+  }
+  const spot = best
+  return spot ? d.items.map((m) => (m.id === id ? { ...m, x: spot.x, y: spot.y } : m)) : d.items
+}
+
 /** С бутон: разменя мястото със съседа, а без съсед отива до стената. */
 export function step(d: Drawing, id: string, by: -1 | 1): Module[] {
   const me = d.items.find((m) => m.id === id)
@@ -210,9 +254,10 @@ export function step(d: Drawing, id: string, by: -1 | 1): Module[] {
   const row = onWall(d.items, sideOf(me)).filter((m) => m.id !== id && crossY(m, me)).sort(byX)
   const next = by > 0 ? row.find((m) => m.x >= right(me)) : row.findLast((m) => right(m) <= me.x)
   if (!next) return move(d, id, by > 0 ? Math.max(me.x, (wallLength(d, sideOf(me)) ?? right(me)) - me.w) : 0)
-  return d.items.map((m) => by > 0
+  const swapped = d.items.map((m) => by > 0
     ? m.id === id ? { ...m, x: next.x + next.w - me.w } : m.id === next.id ? { ...m, x: me.x } : m
     : m.id === id ? { ...m, x: next.x } : m.id === next.id ? { ...m, x: right(me) - next.w } : m)
+  return sound(d, swapped) ? swapped : moveTo(d, id, next.x, next.y + next.h)
 }
 
 /** Смяна на мярка: при друга ширина всичко вдясно в същия ред се отмества с разликата. */
@@ -260,7 +305,9 @@ export function alignUpper(d: Drawing): Module[] {
   const next = new Map<string, Module>()
   for (const side of SIDES) {
     const own = onWall(d.items, side)
-    const upper = own.filter((m) => m.kind === 'upper' || m.kind === 'hood').sort(byX)
+    const upper = own.filter((m) => (m.kind === 'upper' || m.kind === 'hood')
+      // Шкафче върху хладилник или колона не е над плота и остава където е.
+      && !own.some((o) => onFloor(o) && !canHaveTop(o.kind) && o.h <= m.y && crossX(o, m))).sort(byX)
     if (!upper.length) continue
     const floor = own.filter((m) => canHaveTop(m.kind) && onFloor(m) && m.h <= Math.min(...upper.map((u) => u.y))).sort(byX)
     if (!floor.length) continue
@@ -324,6 +371,12 @@ export function applyDictation(d: Drawing, said: DictatedDrawing, newId: () => s
   for (const { s, m } of rows) {
     const under = s.above !== null && !onFloor(m) ? rows[s.above]?.m : undefined
     if (under && onFloor(under) && s.side === null) m.side = under.side
+    // Над хладилник или колона: долният край е върху тях, а неказаната височина се събира до тавана.
+    if (under && onFloor(under) && s.bottom === null && under.h > m.y) {
+      m.y = under.h
+      const ceiling = mm(said.ceiling, 1500, 6000) ?? d.ceiling
+      if (s.height === null && m.y + m.h > ceiling && ceiling - m.y >= 150) m.h = ceiling - m.y
+    }
   }
   const next: Drawing = { ...d, wall: mm(said.wall, 300, 30000) ?? d.wall, ceiling: mm(said.ceiling, 1500, 6000) ?? d.ceiling, items: [] }
   const sideWall = mm(said.sideWall ?? null, 300, 30000) ?? d.sideWall

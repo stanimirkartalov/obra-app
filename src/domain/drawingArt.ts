@@ -132,7 +132,9 @@ function chain(stops: { from: number; to: number; gap?: boolean }[], at: number,
 function widths(items: Module[], end: number) {
   const stops: { from: number; to: number; gap?: boolean }[] = []
   let x = 0
-  for (const m of [...items].sort((a, b) => a.x - b.x)) {
+  for (const m of [...items].sort((a, b) => a.x - b.x || b.w - a.w)) {
+    // Елемент над друг със същата ширина не се мери втори път.
+    if (m.x + m.w <= x) continue
     if (m.x > x) stops.push({ from: x, to: m.x, gap: true })
     stops.push({ from: m.x, to: m.x + m.w })
     x = Math.max(x, m.x + m.w)
