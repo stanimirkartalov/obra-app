@@ -103,7 +103,7 @@ export function BeforeAfter({ siteId }: { siteId: string }) {
         <>
           <h3>{fixing ? t('visualFix') : `1. ${t('visualPick')}`}</h3>
           {photos.length === 0 && <p className="muted">{t('visualNoPhotos')}</p>}
-          <div className="photos">
+          <div className="photo-pick">
             {(fixing ? [fixing] : photos).map((p, i) => (
               <button key={p.id} aria-pressed={p.id === chosen?.id} onClick={() => setPhotoId(p.id)}><PhotoImage photo={p} alt={`${t('photo')} ${i + 1}`} /></button>
             ))}

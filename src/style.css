@@ -132,9 +132,9 @@ a.button { margin-top: 8px; text-decoration: none; }
 .totals .grand { font-size: 1.25rem; font-weight: 700; border-top: 2px solid var(--accent); margin-inline: 0 -16px; padding-top: 8px; }
 .totals dd.grand { margin: 0; }
 
-.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
-.photos button { padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; }
-.photos img { width: 100%; height: 100%; object-fit: cover; }
+:is(.photos, .photo-pick) { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
+:is(.photos, .photo-pick) button { padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; }
+:is(.photos, .photo-pick) img { width: 100%; height: 100%; object-fit: cover; }
 .viewer { position: fixed; inset: 0; z-index: 3; background: #17212b; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
 .viewer img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
 .viewer .actions { margin: 12px 0 0; }
@@ -419,7 +419,7 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .send > :is(a, button) { min-height: 48px; }
 .job-title .all { white-space: nowrap; }
 .send > a.button { margin: 0; }
-.photos [aria-pressed='true'] { outline: 4px solid var(--orange); outline-offset: -4px; }
+:is(.photos, .photo-pick) [aria-pressed='true'] { outline: 4px solid var(--orange); outline-offset: -4px; }
 .visual { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .compare { position: relative; overflow: hidden; border-radius: 10px; margin-bottom: 8px; }
 .compare img { display: block; width: 100%; }
