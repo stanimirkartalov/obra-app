@@ -287,3 +287,4 @@ main:has(+ .undo) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .urgent { background: #b3261e; color: #fff; border-radius: .3rem; padding: 0 .4rem; }
 .card > ul:has(> .need-line) { list-style: none; margin: 0; padding: 0; }
 li.need-line { padding: 6px 0; }
+.note > small { display: block; margin-top: 8px; }

@@ -16,7 +16,11 @@ export function AutoBackupNote() {
   const { mode } = useStore(autoState)
   if (mode === 'off') return null
   if (status === 'ask') return (
-    <p className="note warn" role="alert">{t('autoAsk')} <button onClick={() => void allowAgain()}>{t('autoAllow')}</button></p>
+    <p className="note warn" role="alert">{t('autoAsk')}{' '}
+      <button onClick={() => void allowAgain()}>{t('autoAllow')}</button>{' '}
+      <button onClick={() => void startDownloads()}>{t('autoNoAsk')}</button>
+      <small>{t('autoNoAskHelp')}</small>
+    </p>
   )
   if (status === 'failed') return <p className="note warn" role="alert"><a href="#/settings">{t('autoFailed')}</a></p>
   return null
@@ -40,7 +44,7 @@ export function AutoBackup() {
       {refused && <p className="error" role="alert">{t('autoRefused')}</p>}
       <div className="actions">
         {mode === 'off' && canPickFolder && <button className="primary" onClick={pick}>{t('autoPick')}</button>}
-        {mode === 'off' && (!canPickFolder || refused) && <button onClick={() => void startDownloads()}>{t('autoDownload')}</button>}
+        {(mode === 'folder' || (mode === 'off' && (!canPickFolder || refused))) && <button onClick={() => void startDownloads()}>{t('autoDownload')}</button>}
         {mode !== 'off' && <button disabled={status === 'busy'} onClick={() => void backupNow()}>{t('autoNow')}</button>}
         {mode === 'folder' && <button disabled={status === 'busy'} onClick={pick}>{t('autoOther')}</button>}
         {mode !== 'off' && <button className="danger" disabled={status === 'busy'} onClick={() => confirm(t('confirmAutoOff')) && void turnOff()}>{t('autoOff')}</button>}
