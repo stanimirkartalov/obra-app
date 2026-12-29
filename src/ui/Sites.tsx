@@ -17,7 +17,7 @@ import { build, buildOnce } from './build'
 import { removeItem } from './remove'
 import { Fold, Hero, Icon } from './layout'
 import { moneyBySite, Payments } from './Money'
-import { leftToBuy, shoppingBySite } from './Shopping'
+import { leftToBuy, shoppingBySite, urgentLeft } from './Shopping'
 import { Recordings } from './Visit'
 import { Decimal, Field, FileButton, Loading, Text, useRecord, useToday, useUnit } from './common'
 
@@ -63,7 +63,8 @@ export function SiteList() {
   const empty = useLiveQuery(emptySites) ?? []
   const money = useLiveQuery(moneyBySite) ?? []
   const owed = money.reduce((sum, m) => sum + Math.max(0, m.remaining), 0)
-  const toBuy = useLiveQuery(async () => leftToBuy(await shoppingBySite())) ?? 0
+  const jobs = useLiveQuery(() => db.jobs.count()) ?? 0
+  const toBuy = useLiveQuery(async () => { const all = await shoppingBySite(); return leftToBuy(all) && { left: leftToBuy(all), urgent: urgentLeft(all) } }) || null
   const known = useLiveQuery(() => db.clients.filter((c) => !isBlank(c)).count())
   return (
     <>
@@ -80,9 +81,10 @@ export function SiteList() {
       {(money.length > 0 || toBuy) && (
         <div className="shortcuts">
           <a href="#/money"><Icon name="money" /><span>{t('payments')}<small>{owed ? `${t('remaining')}: ${formatMoney(owed)}` : t('allPaid')}</small></span></a>
-          <a href="#/shopping"><Icon name="shopping" /><span>{t('shopping')}<small>{toBuy ? `${t('leftToBuy')}: ${toBuy}` : t('nothingToBuy')}</small></span></a>
+          <a href="#/shopping"><Icon name="shopping" /><span>{t('shopping')}<small>{toBuy ? `${t('leftToBuy')}: ${toBuy.left}${toBuy.urgent ? ` · ${t('urgent')}: ${toBuy.urgent}` : ''}` : t('nothingToBuy')}</small></span></a>
         </div>
       )}
+      {jobs > 0 && <div className="shortcuts"><a href="#/jobs"><Icon name="team" /><span>{t('myJobs')}</span></a></div>}
       {rows?.length === 0 && <p className="empty">{t('noSites')}</p>}
       {empty.length > 1 && (
         <div className="note actions">

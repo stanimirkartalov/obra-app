@@ -1,27 +1,36 @@
 import { useContext } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, setBought } from '../db'
+import { byUrgency } from '../domain/jobs'
 import { formatMoney, formatQty } from '../domain/number'
+import type { NeedRequest } from '../domain/types'
 import { shoppingList, type ShoppingItem, type ShoppingList } from '../domain/shopping'
 import { LangContext, useT } from '../i18n'
 import { Loading } from './common'
+import { NeedWhen } from './Jobs'
 import { Fold } from './layout'
 
 /** Незавършените обекти, за които има какво да се купува или да се допълни. */
 export async function shoppingBySite() {
   const quotes = await db.quotes.filter((q) => !!q.approved).toArray()
   const bought = await db.bought.toArray()
+  const requests = await db.requests.orderBy('siteId').toArray()
   const sites = (await db.sites.orderBy('createdAt').reverse().toArray()).filter((s) => !s.done)
   return sites
-    .map((site) => ({ site, list: shoppingList(quotes.filter((q) => q.siteId === site.id), bought) }))
-    .filter(({ list }) => list.items.length || list.unlisted.length)
+    .map((site) => ({ site, list: shoppingList(quotes.filter((q) => q.siteId === site.id), bought), asked: requests.filter((r) => r.siteId === site.id).sort(byUrgency) }))
+    .filter(({ list, asked }) => asked.length || list.items.length || list.unlisted.length)
     .sort((a, b) => Number(!!b.site.priority) - Number(!!a.site.priority))
 }
 
 const open = (list: ShoppingList) => list.items.filter((i) => i.left > 0)
 
+const stillAsked = (asked: NeedRequest[]) => asked.filter((r) => !r.bought).length
+
+export const urgentLeft = (rows: Awaited<ReturnType<typeof shoppingBySite>>) =>
+  rows.reduce((sum, { asked }) => sum + asked.filter((r) => r.urgent && !r.bought).length, 0)
+
 export const leftToBuy = (rows: Awaited<ReturnType<typeof shoppingBySite>>) =>
-  rows.reduce((sum, { list }) => sum + open(list).length, 0)
+  rows.reduce((sum, { list, asked }) => sum + open(list).length + stillAsked(asked), 0)
 
 function Item({ siteId, item }: { siteId: string; item: ShoppingItem }) {
   const t = useT()
@@ -57,11 +66,17 @@ export function ShoppingScreen() {
       <h1>{t('shopping')}</h1>
       <p className="muted">{t('shoppingHint')}</p>
       {rows.length === 0 && <p className="empty">{t('noShopping')}</p>}
-      {rows.map(({ site, list }) => {
-        const rest = open(list)
+      {rows.map(({ site, list, asked }) => {
+        const rest = open(list).length + stillAsked(asked)
         return (
           <Fold key={site.id} icon="shopping" title={site.client.name || t('unnamed')}
-            summary={[site.address, list.items.length > 0 && (rest.length ? `${t('leftToBuy')}: ${rest.length}` : t('allBought'))].filter(Boolean).join(' · ')}>
+            summary={[site.address, list.items.length + asked.length > 0 && (rest ? `${t('leftToBuy')}: ${rest}` : t('allBought'))].filter(Boolean).join(' · ')}>
+            {asked.map((r) => (
+              <label key={r.id} className={`check buy ${r.bought ? 'bought' : ''}`}>
+                <input type="checkbox" checked={r.bought} onChange={(e) => db.requests.update(r.id, { bought: e.target.checked })} />
+                <span><strong>{r.text}</strong><small className="need-line"><NeedWhen need={r} /><span>{t('askedBy')} {r.worker || t('unnamed')}</span></small></span>
+              </label>
+            ))}
             {/* Редът не се мести при отмятане, за да не избяга под пръста. */}
             {list.items.map((item) => <Item key={item.parts[0].id} siteId={site.id} item={item} />)}
             {list.unlisted.length > 0 && (

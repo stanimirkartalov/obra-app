@@ -2,9 +2,11 @@ import { useContext, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addShift, copyLastDay, db } from '../db'
 import { addDays, formatDate, weekOf } from '../domain/quote'
+import { dayCode, toLines } from '../domain/jobs'
 import { whatsappUrl } from '../domain/whatsapp'
 import type { Site, Worker } from '../domain/types'
 import { LangContext, useT } from '../i18n'
+import { linkTo, ShiftTasks } from './Jobs'
 import { TeamTabs, useToday } from './common'
 
 export function WeekScreen() {
@@ -16,6 +18,7 @@ export function WeekScreen() {
   const workers = useLiveQuery(() => db.workers.orderBy('name').toArray())
   const sites = useLiveQuery(() => db.sites.orderBy('createdAt').reverse().toArray())
   const shifts = useLiveQuery(() => db.shifts.where('date').between(days[0], days[6], true, true).toArray(), [days[0]])
+  const phone = useLiveQuery(async () => (await db.settings.get('main'))?.company.phone) ?? ''
   if (!workers || !sites || !shifts) return null
 
   const dayName = (iso: string, weekday: 'short' | 'long') =>
@@ -30,6 +33,12 @@ export function WeekScreen() {
     ...days.filter((d) => of(d, w.id).length).map((d) =>
       `${dayName(d, 'long')} ${formatDate(d).slice(0, 5)}: ${of(d, w.id).map((s) => place(byId.get(s.siteId))).join(' + ')}`),
   ].join('\n')
+  const dayText = (w: Worker) => {
+    const places = of(day, w.id).map((s) => ({ siteId: s.siteId, address: place(byId.get(s.siteId)), tasks: toLines(s.tasks ?? '') }))
+    const url = linkTo('job', dayCode({ worker: w.name, phone, date: day, at: Date.now(), places }))
+    return [t('jobGreeting').replace('{name}', w.name).replace('{day}', `${dayName(day, 'long')} ${formatDate(day).slice(0, 5)}`),
+      ...places.map((p) => p.address), '', `${t('jobOpen')} ${url}`].join('\n')
+  }
   const dayIsEmpty = !shifts.some((s) => s.date === day)
 
   return (
@@ -70,6 +79,11 @@ export function WeekScreen() {
                         </button>
                       ))}
                     </div>
+                  )}
+                  {mine.map((s) => <ShiftTasks key={s.id} shift={s} name={siteName(byId.get(s.siteId))} />)}
+                  {mine.length > 0 && (
+                    <p><a className="button primary" href={whatsappUrl(w.phone, dayText(w))} target="_blank" rel="noopener noreferrer"
+                      aria-label={`${t('jobSend')}: ${w.name}`}>{t('jobSend')}</a></p>
                   )}
                   {free.length > 0 && (
                     <select value="" aria-label={`${t('addSite')}: ${w.name}`} onChange={(e) => addShift(day, w.id, e.target.value)}>

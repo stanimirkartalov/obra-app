@@ -68,6 +68,39 @@ export interface Shift {
   date: string
   workerId: string
   siteId: string
+  /** Какво да се свърши, всяка задача на нов ред. */
+  tasks?: string
+}
+
+/** Материал, който не стига. by е датата, за която трябва, или празно. */
+export interface Need {
+  text: string
+  urgent: boolean
+  by: string
+}
+
+/** Задачи, получени от работника с линк. Има ги само на неговия телефон. */
+export interface Job {
+  id: string
+  siteId: string
+  date: string
+  at: number
+  worker: string
+  phone: string
+  address: string
+  tasks: { text: string; done: boolean }[]
+  need: Need[]
+  needId: string
+  sent: boolean
+}
+
+/** Материал, поискан от работник с линк; стои в списъка за пазаруване. */
+export interface NeedRequest extends Need {
+  id: string
+  siteId: string
+  worker: string
+  createdAt: string
+  bought: boolean
 }
 
 export interface Photo {
