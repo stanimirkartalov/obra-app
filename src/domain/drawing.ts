@@ -2,6 +2,10 @@
 export const MODULES = ['base', 'drawers', 'sink', 'hob', 'oven', 'dishwasher', 'washer', 'upper', 'hood', 'fridge', 'tall', 'wardrobe', 'shelves', 'other'] as const
 export type ModuleKind = (typeof MODULES)[number]
 
+/** Вградено в плота на долен шкаф. */
+export const TOPS = ['sink', 'hob'] as const
+export type TopKind = (typeof TOPS)[number]
+
 export interface Module {
   id: string
   kind: ModuleKind
@@ -12,6 +16,12 @@ export interface Module {
   d: number
   /** Ширината не е казана и е сложена обичайната. */
   guess?: boolean
+  /** Мивка или котлони върху друг вид шкаф, например с чекмеджета. Обикновен шкаф с тях е от вид sink или hob. */
+  top?: TopKind
+  /** Вратички по-широки, отколкото високи; без него са вертикални. */
+  doors?: 'horizontal'
+  /** Брой врати или чекмеджета; без него е според размера. */
+  leaves?: number
 }
 
 export interface Drawing {
@@ -38,6 +48,30 @@ export const KIND_NAMES: Record<'bg' | 'es' | 'ca', Record<ModuleKind, string>> 
   bg: { base: 'Долен шкаф', drawers: 'Шкаф с чекмеджета', sink: 'Шкаф с мивка', hob: 'Шкаф с плот за готвене', oven: 'Фурна', dishwasher: 'Съдомиялна', washer: 'Пералня', upper: 'Горен шкаф', hood: 'Аспиратор', fridge: 'Хладилник', tall: 'Висок шкаф', wardrobe: 'Гардероб', shelves: 'Етажерка', other: 'Друго' },
   es: { base: 'Mueble bajo', drawers: 'Cajonera', sink: 'Mueble fregadero', hob: 'Mueble placa', oven: 'Horno', dishwasher: 'Lavavajillas', washer: 'Lavadora', upper: 'Mueble alto', hood: 'Campana', fridge: 'Frigorífico', tall: 'Columna', wardrobe: 'Armario', shelves: 'Estantería', other: 'Otro' },
   ca: { base: 'Moble baix', drawers: 'Calaixera', sink: 'Moble aigüera', hob: 'Moble placa', oven: 'Forn', dishwasher: 'Rentaplats', washer: 'Rentadora', upper: 'Moble alt', hood: 'Campana', fridge: 'Nevera', tall: 'Columna', wardrobe: 'Armari', shelves: 'Prestatgeria', other: 'Altre' },
+}
+
+/** Видовете sink и hob са обикновен шкаф с нещо в плота; тук двете се делят и пак се събират. */
+export const bodyOf = (m: Pick<Module, 'kind'>): ModuleKind => (m.kind === 'sink' || m.kind === 'hob' ? 'base' : m.kind)
+export const topOf = (m: Pick<Module, 'kind' | 'top'>): TopKind | undefined => (m.kind === 'sink' || m.kind === 'hob' ? m.kind : m.top)
+export const canHaveTop = (kind: ModuleKind) => DEFAULTS[kind].y === 0 && DEFAULTS[kind].h < 1000
+export const withTop = (body: ModuleKind, top?: TopKind): Pick<Module, 'kind' | 'top'> =>
+  !top || !canHaveTop(body) ? { kind: body, top: undefined } : body === 'base' ? { kind: top, top: undefined } : { kind: body, top }
+const TOP_NAMES = { bg: { sink: 'мивка', hob: 'котлони' }, es: { sink: 'fregadero', hob: 'placa' }, ca: { sink: 'aigüera', hob: 'placa' } }
+export const moduleName = (m: Pick<Module, 'kind' | 'top'>, lang: keyof typeof KIND_NAMES) =>
+  KIND_NAMES[lang][m.kind] + (m.top ? ` + ${TOP_NAMES[lang][m.top]}` : '')
+
+export const hasDoors = (kind: ModuleKind) => ['base', 'sink', 'hob', 'upper', 'tall', 'wardrobe'].includes(kind)
+export const MAX_LEAVES = 12
+/** Колони и редове на вратите върху поле w × h. */
+export function doorGrid(m: Pick<Module, 'doors' | 'leaves'>, w: number, h: number): { columns: number; rows: number } {
+  const n = m.leaves
+  if (m.doors !== 'horizontal') return { columns: n ?? Math.max(1, Math.ceil(w / 600)), rows: 1 }
+  if (!n) return { columns: Math.max(1, Math.ceil(w / 1000)), rows: Math.max(1, Math.round(h / 350)) }
+  // При казан брой: подредба, при която всяка врата е ясно легнала, най-близо до обичайното 2,3 към 1.
+  const ratio = (c: number) => w / c / (h / (n / c))
+  const good = Array.from({ length: n }, (_, i) => i + 1).filter((c) => n % c === 0 && ratio(c) >= 1.3)
+  const columns = good.sort((a, b) => Math.abs(Math.log(ratio(a) / 2.3)) - Math.abs(Math.log(ratio(b) / 2.3)))[0] ?? 1
+  return { columns, rows: n / columns }
 }
 
 export const cm = (mm: number) => String(Math.round(mm) / 10).replace('.', ',')
@@ -143,8 +177,12 @@ export function alignUpper(d: Drawing): Module[] {
 export interface DictatedModule {
   n: number | null; kind: ModuleKind; width: number | null; height: number | null; depth: number | null
   bottom: number | null; gap: number | null; above: number | null
+  /** kind тук е без мивка и котлони; null е без промяна, none ги маха. */
+  top: TopKind | 'none' | null
+  doors: 'horizontal' | 'vertical' | null
+  leaves: number | null
 }
-export interface DictatedDrawing { wall: number | null; ceiling: number | null; items: DictatedModule[] }
+export interface DictatedDrawing { wall: number | null; ceiling: number | null; items: DictatedModule[]; missed?: string }
 
 const mm = (v: number | null, min: number, max: number) => {
   const n = v === null ? NaN : Math.round(v * 10)
@@ -161,13 +199,19 @@ export function applyDictation(d: Drawing, said: DictatedDrawing, newId: () => s
     const before = known && !used.has(known.id) ? known : undefined
     if (before) used.add(before.id)
     // Друг вид на познат елемент: височината и дълбочината са на новия вид.
-    const base = before && before.kind === s.kind ? before : { ...DEFAULTS[s.kind], ...(before && { w: before.w, guess: before.guess }) }
+    const kind = bodyOf(s)
+    const top = s.top === 'none' ? undefined : s.top ?? topOf({ kind: s.kind }) ?? (before && topOf(before))
+    const base = before && bodyOf(before) === kind ? before : { ...DEFAULTS[kind], ...(before && { w: before.w, guess: before.guess }) }
     const width = mm(s.width, 50, 6000)
     const y = mm(s.bottom, 0, 4000)
     const m: Module = {
-      id: before?.id ?? newId(), kind: s.kind, x: 0, y: y ?? base.y,
+      id: before?.id ?? newId(), ...withTop(kind, top), x: 0, y: y ?? base.y,
       w: width ?? base.w, h: mm(s.height, 50, 4000) ?? base.h, d: mm(s.depth, 20, 2000) ?? base.d,
     }
+    const same = before && bodyOf(before) === kind ? before : undefined
+    if (hasDoors(kind) && (s.doors ?? same?.doors) === 'horizontal') m.doors = 'horizontal'
+    const leaves = s.leaves ?? (s.doors && s.doors !== (same?.doors ?? 'vertical') ? undefined : same?.leaves)
+    if (leaves && leaves >= 1 && leaves <= MAX_LEAVES && (hasDoors(kind) || kind === 'drawers')) m.leaves = Math.round(leaves)
     if (width === null && (!before || (base as Module).guess)) m.guess = true
     return { s, before, m, width }
   })

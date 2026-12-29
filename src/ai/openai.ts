@@ -1,4 +1,4 @@
-import { MODULES } from '../domain/drawing'
+import { bodyOf, MODULES, topOf, TOPS } from '../domain/drawing'
 import type { DictatedItem } from '../domain/dictation'
 import type { DictatedMaterial } from '../domain/materialDictation'
 import type { DictatedPrice } from '../domain/priceDictation'
@@ -162,7 +162,12 @@ const isRoom = (r: any): r is DictatedRoom =>
   !!r && ROOM_KINDS.includes(r.kind) && typeof r.name === 'string' && ROOM_NUMBERS.every((k) => numberOrNull(r[k]))
 
 const MODULE_NUMBERS = ['width', 'height', 'depth', 'bottom', 'gap', 'above'] as const
+// Мивката и котлоните не са отделен вид: иначе моделът ги слага като нов шкаф до посочения.
+const BODIES = MODULES.filter((k) => bodyOf({ kind: k }) === k)
+const TOP_VALUES = [...TOPS, 'none', null]
+const DOOR_VALUES = ['horizontal', 'vertical', null]
 const DRAWING_FORMAT = {
+  missed: { type: 'string' },
   wall: { type: ['number', 'null'] },
   ceiling: { type: ['number', 'null'] },
   items: {
@@ -171,10 +176,13 @@ const DRAWING_FORMAT = {
       type: 'object',
       properties: {
         n: { type: ['integer', 'null'] },
-        kind: { type: 'string', enum: MODULES },
+        kind: { type: 'string', enum: BODIES },
+        top: { type: ['string', 'null'], enum: TOP_VALUES },
+        doors: { type: ['string', 'null'], enum: DOOR_VALUES },
+        leaves: { type: ['integer', 'null'] },
         ...Object.fromEntries(MODULE_NUMBERS.map((k) => [k, { type: ['number', 'null'] }])),
       },
-      required: ['n', 'kind', ...MODULE_NUMBERS],
+      required: ['n', 'kind', 'top', 'doors', 'leaves', ...MODULE_NUMBERS],
       additionalProperties: false,
     },
   },
@@ -183,7 +191,13 @@ const DRAWING_INSTRUCTIONS = `Майстор диктува мебели и ур
 Върни целия чертеж след казаното в items: първо всички на пода отляво надясно, после горните отляво надясно.
 - Всички мерки са в сантиметри и само изречените: „шейсетка“, „60-ка“ е width 60, „45-ца“ е width 45, „метър и двайсет“ е 120. Неизреченото е null. Никога не измисляй и не смятай мерки.
 - n: номерът на вече начертания елемент; за нов е null. Запази всички от known, освен тези, които майсторът маха. За непроменените мерки върни null. Преместване е само друг ред в items.
-- kind: base долен шкаф, drawers с чекмеджета, sink с мивка, hob с котлони, oven фурна, dishwasher съдомиялна, washer пералня, upper горен шкаф, hood аспиратор, fridge хладилник, tall висок шкаф колона, wardrobe гардероб, shelves етажерка, other всичко друго. Щом е казано за какво е даден шкаф („45-цата е за съдомиялна“), това е неговият вид, а не още един елемент.
+- kind: base долен шкаф, drawers с чекмеджета, oven фурна, dishwasher съдомиялна, washer пералня, upper горен шкаф, hood аспиратор, fridge хладилник, tall висок шкаф колона, wardrobe гардероб, shelves етажерка, other всичко друго. Щом е казано за какво е даден шкаф („45-цата е за съдомиялна“), това е неговият вид, а не още един елемент.
+- top: какво е вградено в плота на долния елемент: sink мивка, hob котлони (плот за готвене), none ако майсторът ги маха, null ако не е казано нищо. Мивката и котлоните никога не са отделен елемент.
+- Първо реши дали казаното променя вече начертан елемент. „Добави котлони върху мебела с чекмеджетата“, „сложи мивка на втория“, „шкафът до пералнята да е с чекмеджета“ променят посочения елемент: върни го със същия n, само с новия top или kind, без нов елемент и без промяна на реда. Елементът се посочва по вид, номер, мярка или съсед; при няколко подходящи вземи най-близкия до казаното място, иначе първия.
+- „Фурна под котлоните“ или „фурна в шкафа с чекмеджетата“ прави посочения елемент oven със същия n и запазва top.
+- Котлони или мивка без посочен шкаф отиват в плота на първия обикновен долен шкаф (base, после drawers) без top; нов base се добавя само ако няма такъв или е казано „още един шкаф“. Местенето им на друг шкаф е none на стария и top на новия.
+- doors: horizontal, ако вратичките са хоризонтални, легнали, една над друга или се отварят нагоре; vertical, ако майсторът ги иска вертикални или изправени; иначе null. leaves: изреченият брой врати или чекмеджета, иначе null. И двете променят посочения елемент, без нов.
+- missed: ако майсторът иска нещо, което не може да се опише с тези полета (цвят, материал, ъгъл, форма), напиши го накратко на езика на текста; иначе празен низ. Останалото изпълни.
 - „Още една“ добавя нов елемент; последната изречена поправка важи.
 - above: само за горен шкаф или аспиратор, който е над определен долен: мястото на долния в items, броено от 1. „Горните да съответстват на долните“ означава по един горен над всеки поред долен с неговото място в above и width null, до изречения брой; ако брой не е казан, над всички ниски долни. Иначе null.
 - bottom: височина от пода до долния край, ако е изречена. gap: празно място отляво на елемента, ако е изречено.
@@ -333,19 +347,19 @@ export function openAi(key: string): AiProvider {
 
     async readDrawing(transcript, known, wall) {
       const size = (v: number) => v / 10
-      const { items, wall: length, ceiling } = await respond(
+      const { items, wall: length, ceiling, missed } = await respond(
         DRAWING_INSTRUCTIONS,
         JSON.stringify({
           wall: wall === null ? null : size(wall),
-          known: known.map((m, i) => ({ n: i + 1, kind: m.kind, left: size(m.x), bottom: size(m.y), width: size(m.w), height: size(m.h), depth: size(m.d) })),
+          known: known.map((m, i) => ({ n: i + 1, kind: bodyOf(m), top: topOf(m) ?? null, doors: m.doors ?? null, leaves: m.leaves ?? null, left: size(m.x), bottom: size(m.y), width: size(m.w), height: size(m.h), depth: size(m.d) })),
           transcript,
         }),
         schemaFormat('drawing', DRAWING_FORMAT))
       if (!Array.isArray(items) || ![length, ceiling].every(numberOrNull) || !items.every((m) =>
-        !!m && MODULES.includes(m.kind) && numberOrNull(m.n) && MODULE_NUMBERS.every((k) => numberOrNull(m[k])))) throw new AiError('service', 'bad shape')
+        !!m && BODIES.includes(m.kind) && TOP_VALUES.includes(m.top) && DOOR_VALUES.includes(m.doors) && numberOrNull(m.leaves) && numberOrNull(m.n) && MODULE_NUMBERS.every((k) => numberOrNull(m[k])))) throw new AiError('service', 'bad shape')
       // Към модела местата са броени от 1, в кода от 0.
       const index = (v: number | null) => (v === null ? null : v - 1)
-      return { wall: length, ceiling, items: items.map((m) => ({ ...m, n: index(m.n), above: index(m.above) })) }
+      return { wall: length, ceiling, missed: typeof missed === 'string' ? missed.trim() : '', items: items.map((m) => ({ ...m, n: index(m.n), above: index(m.above) })) }
     },
 
     async readMaterials(transcript, known) {

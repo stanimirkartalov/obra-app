@@ -2,8 +2,8 @@ import { useContext, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createDrawing, db, newId } from '../db'
 import {
-  alignUpper, check, cm, DEFAULTS, KIND_NAMES, move, MODULES, onFloor, place, resize, step,
-  type Drawing, type Module, type ModuleKind,
+  alignUpper, bodyOf, canHaveTop, check, cm, DEFAULTS, hasDoors, KIND_NAMES, moduleName, move, MODULES, onFloor, place, resize, step, topOf, withTop,
+  type Drawing, type Module, type ModuleKind, type TopKind,
 } from '../domain/drawing'
 import { frontView, numbered, solidView, topView, type Picture, type Shape } from '../domain/drawingArt'
 import type { MessageLang } from '../domain/types'
@@ -94,7 +94,11 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
   drawing: Drawing; module: Module; onItems: (items: Module[], key?: string) => void; onDelete: () => void
 }) {
   const t = useT()
-  const names = KIND_NAMES[useContext(LangContext)]
+  const lang = useContext(LangContext)
+  const names = KIND_NAMES[lang]
+  const patch = (p: Partial<Module>) => onItems(drawing.items.map((i) => (i.id === m.id ? { ...i, ...p } : i)))
+  const turnInto = (body: ModuleKind, top?: TopKind) =>
+    patch({ ...withTop(body, top), ...(body !== bodyOf(m) && { doors: undefined, leaves: undefined }) })
   const size = (key: 'w' | 'h' | 'd' | 'x' | 'y', label: string) => (
     <Decimal label={label} value={m[key] * 10} onChange={(v) => {
       const next = mm(v, 9990)
@@ -103,7 +107,7 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
   )
   return (
     <div className="card plan-edit">
-      <h3>{numbered(drawing.items).findIndex((i) => i.id === m.id) + 1}. {names[m.kind]}</h3>
+      <h3>{numbered(drawing.items).findIndex((i) => i.id === m.id) + 1}. {moduleName(m, lang)}</h3>
       {m.guess && <p className="note warn">{t('drawingGuess')}</p>}
       <div className="grid three">{size('w', t('dimW'))}{size('h', t('dimH'))}{size('d', t('dimD'))}</div>
       <div className="actions">
@@ -111,12 +115,34 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
         <button onClick={() => onItems(step(drawing, m.id, 1))}>{t('moveRight')} →</button>
         <button className="danger" onClick={onDelete}>{t('delete')}</button>
       </div>
-      <More title={`${t('dimKind')}, ${t('dimX')}, ${t('dimY')}`}>
-        <Field label={t('dimKind')}>{(id) => (
-          <select id={id} value={m.kind} onChange={(e) => onItems(drawing.items.map((i) => (i.id === m.id ? { ...i, kind: e.target.value as ModuleKind } : i)))}>
-            {MODULES.map((k) => <option key={k} value={k}>{names[k]}</option>)}
+      <Field label={t('dimKind')}>{(id) => (
+        <select id={id} value={bodyOf(m)} onChange={(e) => turnInto(e.target.value as ModuleKind, topOf(m))}>
+          {MODULES.filter((k) => bodyOf({ kind: k }) === k).map((k) => <option key={k} value={k}>{names[k]}</option>)}
+        </select>
+      )}</Field>
+      {canHaveTop(m.kind) && (
+        <Field label={t('dimTop')}>{(id) => (
+          <select id={id} value={topOf(m) ?? ''} onChange={(e) => turnInto(bodyOf(m), (e.target.value || undefined) as TopKind | undefined)}>
+            <option value="">{t('topNone')}</option><option value="sink">{t('topSink')}</option><option value="hob">{t('topHob')}</option>
           </select>
         )}</Field>
+      )}
+      {(hasDoors(m.kind) || m.kind === 'drawers') && (
+        <div className="grid">
+          {hasDoors(m.kind) && <Field label={t('doors')}>{(id) => (
+            <select id={id} value={m.doors ?? ''} onChange={(e) => patch({ doors: e.target.value ? 'horizontal' : undefined })}>
+              <option value="">{t('doorsUp')}</option><option value="horizontal">{t('doorsFlat')}</option>
+            </select>
+          )}</Field>}
+          <Field label={t(m.kind === 'drawers' ? 'drawerCount' : 'doorCount')}>{(id) => (
+            <select id={id} value={m.leaves ?? ''} onChange={(e) => patch({ leaves: Number(e.target.value) || undefined })}>
+              <option value="">{t('doorAuto')}</option>
+              {Array.from({ length: Math.max(6, m.leaves ?? 0) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+          )}</Field>
+        </div>
+      )}
+      <More title={`${t('dimX')}, ${t('dimY')}`}>
         <div className="grid">{size('x', t('dimX'))}{size('y', t('dimY'))}</div>
       </More>
     </div>
@@ -156,11 +182,13 @@ function Pdf({ drawing }: { drawing: Drawing }) {
 
 export function DrawingScreen({ id }: { id: string }) {
   const t = useT()
-  const names = KIND_NAMES[useContext(LangContext)]
+  const lang = useContext(LangContext)
+  const names = KIND_NAMES[lang]
   const [drawing, update] = useRecord(db.drawings, id)
   const [view, setView] = useState<'front' | 'solid' | 'top'>('front')
   const [selected, setSelected] = useState('')
   const [said, setSaid] = useState('')
+  const [missed, setMissed] = useState('')
   // Предишните положения са само докато екранът е отворен; писането в едно поле е една стъпка.
   const [past, setPast] = useState<{ key: string; was: Pick<Drawing, 'items' | 'wall' | 'ceiling'> }[]>([])
   if (!drawing) return <Loading value={drawing} />
@@ -171,19 +199,20 @@ export function DrawingScreen({ id }: { id: string }) {
     update(patch)
   }
   const setItems = (items: Module[], key?: string) => change({ items }, key)
-  const undo = () => { update(past.at(-1)!.was); setPast(past.slice(0, -1)); setSaid('') }
+  const undo = () => { update(past.at(-1)!.was); setPast(past.slice(0, -1)); setSaid(''); setMissed('') }
   const rows = numbered(drawing.items)
   const current = drawing.items.find((m) => m.id === selected)
   const { used, left, overlaps, tooTall } = check(drawing)
   const aligned = alignUpper(drawing).every((m, i) => m.x === drawing.items[i].x && m.w === drawing.items[i].w)
-  const nameOf = (m: Module) => `${rows.indexOf(m) + 1}. ${names[m.kind]}`
+  const nameOf = (m: Module) => `${rows.indexOf(m) + 1}. ${moduleName(m, lang)}`
   return (
     <>
       <a className="back" href={`#/site/${drawing.siteId}`}>‹ {t('site')}</a>
       <Hero eyebrow={t('drawings')} title={drawing.name || t('drawing')}
         subtitle={rows.length ? `${t('drawingUsed')} ${cm(used)} ${t('cmUnit')}${left !== null && left >= 0 ? ` · ${t('drawingLeft')} ${cm(left)} ${t('cmUnit')}` : ''}` : undefined} />
-      <DrawingDictation drawing={drawing} onDraw={({ items, wall, ceiling }, text) => { change({ items, wall, ceiling }); setSelected(''); setSaid(text) }} />
+      <DrawingDictation drawing={drawing} onDraw={({ items, wall, ceiling }, text, not) => { change({ items, wall, ceiling }); setSelected(''); setSaid(text); setMissed(not) }} />
       {said && <p className="muted">{t('drawingHeard')}: „{said}“</p>}
+      {missed && <p className="note warn" role="alert">{t('drawingMissed')}: {missed}</p>}
       {past.length > 0 && <div className="actions"><button onClick={undo}>↶ {t('undo')}</button></div>}
       {left !== null && left < 0 && <p className="note bad" role="alert"><strong>{t('drawingOver')} {cm(-left)} {t('cmUnit')}</strong></p>}
       {overlaps.map(([a, b]) => <p className="note bad" key={a.id + b.id}>{t('drawingOverlap')}: {nameOf(a)} + {nameOf(b)}</p>)}
@@ -206,7 +235,7 @@ export function DrawingScreen({ id }: { id: string }) {
           <div className="plan-sizes card">
             {rows.map((m, i) => (
               <button key={m.id} aria-pressed={m.id === selected} onClick={() => setSelected(m.id === selected ? '' : m.id)}>
-                <b>{i + 1}</b><span>{names[m.kind]}{m.guess && <small className="muted"> ({t('drawingGuess')})</small>}</span>
+                <b>{i + 1}</b><span>{moduleName(m, lang)}{m.guess && <small className="muted"> ({t('drawingGuess')})</small>}</span>
                 <strong>{cm(m.w)} × {cm(m.h)} × {cm(m.d)}</strong>
               </button>
             ))}
