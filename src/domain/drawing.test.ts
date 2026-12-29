@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeCorner, alignUpper, applyDictation, check, blind, countertops, doorGrid, stuckInCorner, toWall, moduleName, move, place, resize, step, type DictatedModule, type Drawing } from './drawing'
+import { makeCorner, moveTo, alignUpper, applyDictation, check, blind, countertops, doorGrid, stuckInCorner, toWall, moduleName, move, place, resize, step, type DictatedModule, type Drawing } from './drawing'
 
 let n = 0
 const newId = () => `m${n++}`
@@ -73,6 +73,30 @@ describe('чертеж', () => {
     expect(move(kitchen, w.id, 2000)[3].x).toBe(2000)
     expect(move(kitchen, w.id, 2370)[3].x).toBe(2400)
     expect(move(kitchen, w.id, 1680)[3].x).toBe(1650)
+  })
+  it('шкафче от 35 см върху хладилник 195: с пръст и с глас', () => {
+    const d = applyDictation(empty, { wall: 400, ceiling: null, items: [say('fridge', 60, { height: 195 }), say('base', 60), say('base', 60), say('upper', null, { height: 35, above: 1 }), say('upper', null, { above: 2 })] }, newId)
+    const small = d.items[3]
+    const items = moveTo(d, small.id, 30, 1900)
+    expect(items[3]).toMatchObject({ x: 0, y: 1950, w: 600, h: 350 })
+    expect(items.filter((m) => m.id !== small.id)).toEqual(d.items.filter((m) => m.id !== small.id))
+    // Пуснат върху хладилника, отива на най-близкото свободно, а не вътре в него.
+    expect(check({ ...d, items: moveTo(d, small.id, 0, 1600) }).overlaps).toEqual([])
+    const left = step(d, small.id, -1)
+    expect([left[3].x, left[3].y, left[0].x]).toEqual([0, 1950, 0])
+    // Леко трепване нагоре при местене настрани не сменя височината.
+    expect(moveTo(d, small.id, 700, 1500)[3].y).toBe(1450)
+    expect(alignUpper({ ...d, items })[3]).toEqual(items[3])
+    const said = applyDictation(d, { wall: null, ceiling: null, items: [...d.items.map((m, n) => say(m.kind, null, { n })), say('upper', 60, { above: 0 })] }, newId)
+    expect(said.items.at(-1)).toMatchObject({ x: 0, y: 1950, h: 550 })
+    expect(check(said).overlaps).toEqual([])
+  })
+  it('местене във всички посоки никога не застъпва', () => {
+    for (const d of [kitchen]) for (const m of d.items) for (let x = -200; x < 3200; x += 170) for (let y = -300; y < 2700; y += 130) {
+      const items = moveTo(d, m.id, x, y)
+      expect(check({ ...d, items }).overlaps).toEqual([])
+      expect(items.every((i) => i.x >= 0 && i.x + i.w <= 3000 && i.y >= 0 && i.y + i.h <= 2500)).toBe(true)
+    }
   })
   it('бутоните разменят съседите и там, и обратно', () => {
     const [a] = kitchen.items

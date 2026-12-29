@@ -2,7 +2,7 @@ import { Fragment, useContext, useMemo, useRef, useState, type PointerEvent } fr
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createDrawing, db, newId } from '../db'
 import {
-  alignUpper, bodyOf, canHaveTop, check, cm, DEFAULTS, hasDoors, KIND_NAMES, makeCorner, moduleName, move, MODULES, place, resize, SIDES, sideOf, step, stuckInCorner, topOf, toWall, usedSides, withTop,
+  alignUpper, bodyOf, canHaveTop, check, cm, DEFAULTS, hasDoors, KIND_NAMES, makeCorner, moduleName, moveTo, MODULES, onFloor, place, resize, SIDES, sideOf, step, stuckInCorner, topOf, toWall, usedSides, withTop,
   type Drawing, type Module, type ModuleKind, type Side, type TopKind,
 } from '../domain/drawing'
 import { frontView, numbered, solidView, startAngle, topView, type Picture, type Shape } from '../domain/drawingArt'
@@ -21,13 +21,13 @@ const draw = (s: Shape, i: number) => 'p' in s
   : <text key={i} x={s.x} y={s.y} fontSize={s.s} textAnchor="middle" fill={s.fill} fontWeight={s.bold ? 700 : 400}
       transform={s.turn ? `rotate(-90 ${s.x} ${s.y})` : undefined}>{s.t}</text>
 
-function Plan({ picture, className, label, ...events }: {
-  picture: Picture; className: string; label: string
+function Plan({ picture, className, label, held, ...events }: {
+  picture: Picture; className: string; label: string; held?: string
 } & Pick<React.SVGProps<SVGSVGElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'>) {
   return (
     <svg className={`plan ${className}`} viewBox={picture.box.join(' ')} role="img" aria-label={label} {...events}>
       {picture.back.map(draw)}
-      {picture.items.map((i) => <g key={i.id} data-id={i.id}>{i.shapes.map(draw)}</g>)}
+      {picture.items.map((i) => <g key={i.id} data-id={i.id} className={i.id === held ? 'held' : undefined}>{i.shapes.map(draw)}</g>)}
       {picture.front.map(draw)}
     </svg>
   )
@@ -39,21 +39,21 @@ function Front({ drawing, side, selected, onSelect, onMove }: {
 }) {
   const t = useT()
   const [moved, setMoved] = useState<Module[] | null>(null)
-  const drag = useRef<{ id: string; from: number; x: number; scale: number; on: boolean; items: Module[] } | null>(null)
+  const drag = useRef<{ id: string; from: number; fromY: number; x: number; y: number; scale: number; on: boolean; items: Module[] } | null>(null)
   const picture = useMemo(() => frontView(moved ? { ...drawing, items: moved } : drawing, selected, side), [drawing, moved, selected, side])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     const id = (e.target as Element).closest('[data-id]')?.getAttribute('data-id')
     const m = drawing.items.find((i) => i.id === id)
     if (!m || e.button) return
-    drag.current = { id: m.id, from: e.clientX, x: m.x, scale: (side === 'left' ? -1 : 1) * picture.box[2] / e.currentTarget.getBoundingClientRect().width, on: false, items: drawing.items }
+    drag.current = { id: m.id, from: e.clientX, fromY: e.clientY, x: m.x, y: m.y, scale: (side === 'left' ? -1 : 1) * picture.box[2] / e.currentTarget.getBoundingClientRect().width, on: false, items: drawing.items }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const go = (e: PointerEvent) => {
     const d = drag.current
     if (!d) return
-    if (!d.on && Math.abs(e.clientX - d.from) < 6) return
+    if (!d.on && Math.hypot(e.clientX - d.from, e.clientY - d.fromY) < 6) return
     if (!d.on) { d.on = true; onSelect(d.id) }
-    d.items = move(drawing, d.id, d.x + (e.clientX - d.from) * d.scale)
+    d.items = moveTo(drawing, d.id, d.x + (e.clientX - d.from) * d.scale, d.y - (e.clientY - d.fromY) * Math.abs(d.scale))
     setMoved(d.items)
   }
   const up = () => {
@@ -65,7 +65,13 @@ function Front({ drawing, side, selected, onSelect, onMove }: {
     else onSelect(d.id === selected ? '' : d.id)
   }
   const cancel = () => { drag.current = null; setMoved(null) }
-  return <Plan className="front" picture={picture} label={t('viewFront')} onPointerDown={down} onPointerMove={go} onPointerUp={up} onPointerCancel={cancel} />
+  const held = moved?.find((m) => m.id === drag.current?.id)
+  return (
+    <>
+      <Plan className="front" picture={picture} held={selected} label={t('viewFront')} onPointerDown={down} onPointerMove={go} onPointerUp={up} onPointerCancel={cancel} />
+      <p className="muted hint">{held ? `${t(held.side ? 'dimCorner' : 'dimX')}: ${cm(held.x)} · ${t('dimY')}: ${cm(held.y)}` : t('drawingDrag')}</p>
+    </>
+  )
 }
 
 function Solid({ drawing }: { drawing: Drawing }) {
@@ -117,6 +123,7 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
       <h3>{numbered(drawing.items).findIndex((i) => i.id === m.id) + 1}. {moduleName(m, lang)}</h3>
       {m.guess && <p className="note warn">{t('drawingGuess')}</p>}
       <div className="grid three">{size('w', t('dimW'))}{size('h', t('dimH'))}{size('d', t('dimD'))}</div>
+      {!onFloor(m) && size('y', t('dimY'))}
       <div className="actions">
         <button onClick={() => onItems(step(drawing, m.id, m.side === 'left' ? 1 : -1))}>← {t('moveLeft')}</button>
         <button onClick={() => onItems(step(drawing, m.id, m.side === 'left' ? -1 : 1))}>{t('moveRight')} →</button>
@@ -149,13 +156,13 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
           )}</Field>
         </div>
       )}
-      <More title={`${t('wallOf')}, ${t(m.side ? 'dimCorner' : 'dimX')}, ${t('dimY')}`}>
+      <More title={`${t('wallOf')}, ${t(m.side ? 'dimCorner' : 'dimX')}${onFloor(m) ? `, ${t('dimY')}` : ''}`}>
         <Field label={t('wallOf')}>{(id) => (
           <select id={id} value={sideOf(m)} onChange={(e) => onItems(toWall(drawing, m.id, e.target.value as Side))}>
             {SIDES.map((k) => <option key={k} value={k}>{t(WALL[k])}</option>)}
           </select>
         )}</Field>
-        <div className="grid">{size('x', t(m.side ? 'dimCorner' : 'dimX'))}{size('y', t('dimY'))}</div>
+        <div className="grid">{size('x', t(m.side ? 'dimCorner' : 'dimX'))}{onFloor(m) && size('y', t('dimY'))}</div>
       </More>
     </div>
   )
@@ -263,7 +270,7 @@ export function DrawingScreen({ id }: { id: string }) {
           {view === 'front' && <Front drawing={drawing} side={side} selected={selected} onSelect={setSelected} onMove={setItems} />}
           {view === 'solid' && <Solid drawing={drawing} />}
           {view === 'top' && <Plan className="top" picture={topView(drawing, selected)} label={t('viewTop')} />}
-          <p className="muted hint">{view === 'top' ? '' : t(view === 'front' ? 'drawingDrag' : 'drawingTurn')}</p>
+          {view === 'solid' && <p className="muted hint">{t('drawingTurn')}</p>}
           {current && <Edit key={current.id} drawing={drawing} module={current} onItems={setItems}
             onDelete={() => { setItems(drawing.items.filter((m) => m.id !== current.id)); setSelected('') }} />}
           {!aligned && <button className="wide" onClick={() => setItems(alignUpper(drawing))}>{t('drawingAlign')}</button>}
