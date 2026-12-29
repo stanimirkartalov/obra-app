@@ -10,6 +10,7 @@ import { readLogo } from '../images'
 import { AutoBackup } from './AutoBackup'
 import { Diagnostics } from './Health'
 import { AiErrorNote } from './Visit'
+import { Fold, Folds } from './layout'
 import { FileActions, FileButton, Loading, Text, useRecord } from './common'
 
 function SignaturePad({ onSave }: { onSave: (dataUrl: string) => void }) {
@@ -59,8 +60,7 @@ function Logo({ logo, onChange }: { logo: string; onChange: (dataUrl: string) =>
     if (url) onChange(url)
   }
   return (
-    <section>
-      <h2>{t('logo')}</h2>
+    <Fold icon="logo" title={t('logo')} open={false} state={logo ? 'done' : undefined}>
       <p className="muted">{t('logoHint')}</p>
       {logo && <div className="logo"><img src={logo} alt={t('logo')} /></div>}
       {bad && <p className="error" role="alert">{t('photoError')}</p>}
@@ -68,7 +68,7 @@ function Logo({ logo, onChange }: { logo: string; onChange: (dataUrl: string) =>
         <FileButton label={t(logo ? 'changeLogo' : 'addLogo')} accept="image/*" onFiles={read} />
         {logo && <button className="danger" onClick={() => onChange('')}>{t('removeLogo')}</button>}
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -87,8 +87,7 @@ function AiKey() {
     }
   }
   return (
-    <section>
-      <h2>{t('ai')}</h2>
+    <Fold icon="ai" title={t('ai')} open={false} state={saved ? 'done' : undefined}>
       <p>{t('aiKeyHelp')}</p>
       {saved ? (
         <>
@@ -117,7 +116,7 @@ function AiKey() {
       )}
       {state === 'ok' && <p className="note" role="status">{t('keyOk')}</p>}
       {state && state !== 'ok' && state !== 'busy' && <AiErrorNote code={state} />}
-    </section>
+    </Fold>
   )
 }
 
@@ -135,13 +134,12 @@ function Transfer({ settings }: { settings: Settings }) {
     location.reload()
   }
   return (
-    <section>
-      <h2>{t('transfer')}</h2>
+    <Fold icon="transfer" title={t('transfer')} open={false}>
       <p>{t('transferHelp')}</p>
       <FileActions file={file} label={t('exportSettings')} />
       <div className="actions"><FileButton label={t('importSettings')} onFiles={load} /></div>
       {bad && <p className="error" role="alert">{t('badSettings')}</p>}
-    </section>
+    </Fold>
   )
 }
 
@@ -170,8 +168,7 @@ function Backup() {
     location.reload()
   }
   return (
-    <section>
-      <h2>{t('backup')}</h2>
+    <Fold icon="backup" title={t('backup')} open={false} summary={last ? `${t('lastBackup')}: ${formatDate(todayIso(new Date(last)))}` : ''}>
       <p>{t('backupHelp')}</p>
       <AutoBackup />
       <h3>{t('manualBackup')}</h3>
@@ -185,11 +182,12 @@ function Backup() {
         <FileButton label={t('restore')} onFiles={restore} />
       </div>
       {bad && <p className="error" role="alert">{t('badBackup')}</p>}
-    </section>
+    </Fold>
   )
 }
 
-export function SettingsScreen() {
+/** part идва от връзките „Към настройките“ и отваря направо нужната част. */
+export function SettingsScreen({ part }: { part: string }) {
   const t = useT()
   const [settings, update] = useRecord(db.settings, 'main')
   if (!settings) return <Loading value={settings} />
@@ -209,8 +207,10 @@ export function SettingsScreen() {
           ))}
         </fieldset>
       </section>
-      <section>
-        <h2>{t('company')}</h2>
+      <Folds start={part}>
+      <h2 className="group">{t('company')}</h2>
+      <Fold icon="company" title={t('companyData')} open={false} summary={company.name}
+        state={company.name.trim() && company.taxId.trim() && company.address.trim() ? 'done' : 'next'}>
         <div className="grid">
           <Text label={t('companyName')} value={company.name} onChange={(name) => set({ name })} />
           <Text label={t('companyTaxId')} value={company.taxId} onChange={(taxId) => set({ taxId })} />
@@ -218,25 +218,25 @@ export function SettingsScreen() {
           <Text label={t('phone')} type="tel" value={company.phone} onChange={(phone) => set({ phone })} />
           <Text label={t('email')} type="email" value={company.email} onChange={(email) => set({ email })} />
         </div>
-      </section>
+      </Fold>
       <Logo logo={company.logo ?? ''} onChange={(logo) => set({ logo })} />
-      <section>
-        <h2>{t('signature')}</h2>
+      <Fold icon="sign" title={t('signature')} open={false} state={company.signature ? 'done' : 'next'}>
         {company.signature ? (
           <>
             <img className="signature" src={company.signature} alt={t('signature')} />
             <button onClick={() => set({ signature: '' })}>{t('changeSignature')}</button>
           </>
         ) : <SignaturePad onSave={(signature) => set({ signature })} />}
-      </section>
+      </Fold>
+      <h2 className="group">{t('appGroup')}</h2>
       <AiKey />
       <Transfer settings={settings} />
       <Backup />
       <Diagnostics />
-      <section>
-        <h2>{t('install')}</h2>
+      <Fold icon="install" title={t('install')} open={false}>
         <p>{t('installHelp')}</p>
-      </section>
+      </Fold>
+      </Folds>
     </>
   )
 }

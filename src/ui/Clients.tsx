@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createSite, db, deleteClient, updateClient } from '../db'
 import { isBlank, matchesClient } from '../domain/clients'
@@ -9,7 +9,7 @@ import { useT } from '../i18n'
 import { Loading, Text, useRecord } from './common'
 import { buildOnce } from './build'
 import { removeItem } from './remove'
-import { Fold, Hero, Icon } from './layout'
+import { Fold, Folds, Hero, Icon, More } from './layout'
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
 
@@ -77,14 +77,24 @@ export function NewSite() {
   )
 }
 
-export function ClientFields({ client, onChange }: { client: Client; onChange: (p: Partial<Client>) => void }) {
+export function ClientFields({ client, onChange, address, notes }: {
+  client: Client; onChange: (p: Partial<Client>) => void; address?: ReactNode; notes?: ReactNode
+}) {
   const t = useT()
   return (
     <>
-      <Text label={t('name')} value={client.name} onChange={(name) => onChange({ name })} />
-      <Text label={t('phone')} type="tel" value={client.phone} onChange={(phone) => onChange({ phone })} />
-      <Text label={t('email')} type="email" value={client.email} onChange={(email) => onChange({ email })} />
-      <Text label={t('taxId')} value={client.taxId} onChange={(taxId) => onChange({ taxId })} />
+      <div className="grid">
+        <Text label={t('name')} value={client.name} onChange={(name) => onChange({ name })} />
+        <Text label={t('phone')} type="tel" value={client.phone} onChange={(phone) => onChange({ phone })} />
+      </div>
+      {address}
+      <More title={t(notes ? 'moreClientSite' : 'moreClient')}>
+        <div className="grid">
+          <Text label={t('email')} type="email" value={client.email} onChange={(email) => onChange({ email })} />
+          <Text label={t('taxId')} value={client.taxId} onChange={(taxId) => onChange({ taxId })} />
+        </div>
+        {notes}
+      </More>
     </>
   )
 }
@@ -133,13 +143,8 @@ export function ClientScreen({ id }: { id: string }) {
         <CallButton phone={client.phone} />
         <button className="primary" onClick={() => buildOnce('.hero', async () => { location.hash = `#/site/${await createSite(id)}` })}>+ {t('newSite')}</button>
       </Hero>
-      <Fold icon="quotes" title={t('jobsDone')} summary={`${done.length}${done.length ? ` · ${formatMoney(total)}` : ''}`}>
-        <Jobs jobs={done} empty={t('noJobsDone')} />
-      </Fold>
-      <Fold icon="deadline" title={t('jobsActive')} summary={active.length}>
-        <Jobs jobs={active} empty={t('noJobsActive')} />
-      </Fold>
-      <Fold icon="sites" title={t('allSites')} summary={sites.length}>
+      <Folds>
+      <Fold icon="sites" title={t('allSites')} open={false} summary={sites.length}>
         <ul className="list">
           {sites.map((s) => (
             <li key={s.id}>
@@ -151,12 +156,17 @@ export function ClientScreen({ id }: { id: string }) {
           ))}
         </ul>
       </Fold>
+      <Fold icon="money" open={false} title={t('jobsDone')} summary={`${done.length}${done.length ? ` · ${formatMoney(total)}` : ''}`}>
+        <Jobs jobs={done} empty={t('noJobsDone')} />
+      </Fold>
+      <Fold icon="quotes" open={false} title={t('jobsActive')} summary={active.length}>
+        <Jobs jobs={active} empty={t('noJobsActive')} />
+      </Fold>
       <Fold icon="clients" title={t('clientData')} open={false}>
-        <div className="grid">
-          <ClientFields client={client} onChange={(patch) => { update(patch); void updateClient(id, patch) }} />
-        </div>
+        <ClientFields client={client} onChange={(patch) => { update(patch); void updateClient(id, patch) }} />
         <p className="muted">{t('clientDataHint')}</p>
       </Fold>
+      </Folds>
       {sites.length === 0 && (
         <button className="link danger" onClick={() => removeItem({
           question: t('confirmDelete'), name: `${t('client')}: ${client.name || t('unnamed')}`, from: null,

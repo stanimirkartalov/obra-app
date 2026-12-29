@@ -19,7 +19,7 @@ export function AiErrorNote({ code }: { code: AiErrorCode }) {
   const t = useT()
   return (
     <p className="note warn" role="alert">
-      {t(`ai_${code}`)} {(code === 'noKey' || code === 'key') && <a href="#/settings">{t('goSettings')}</a>}
+      {t(`ai_${code}`)} {(code === 'noKey' || code === 'key') && <a href="#/settings/ai">{t('goSettings')}</a>}
     </p>
   )
 }
@@ -62,7 +62,7 @@ export function Recordings({ siteId }: { siteId: string }) {
     if (protocolId && location.hash === here) location.hash = `#/protocol/${protocolId}`
   }
   return (
-    <Fold icon="visit" title={t('visit')} open={false} force={!!recordings?.length || failed}
+    <Fold icon="visit" title={t('visit')} open={false} state={protocols?.length ? 'done' : undefined} force={!!recordings?.length || failed}
       summary={protocols?.length ? `${t('protocol')}: ${protocols.length}` : ''}>
       {protocols && protocols.length > 0 && (
         <ul className="list">
@@ -105,7 +105,7 @@ export function Recordings({ siteId }: { siteId: string }) {
             <span>{t('consent')}</span>
           </label>
           <button className="primary" disabled={!consent} onClick={() => { setConsent(false); void startRecording(siteId) }}>{t('startRecording')}</button>
-          <p className="muted hint">{t('recordHint')}{!getKey() && <> <a href="#/settings">{t('needKey')}</a></>}</p>
+          <p className="muted hint">{t('recordHint')}{!getKey() && <> <a href="#/settings/ai">{t('needKey')}</a></>}</p>
         </>
       )}
     </Fold>

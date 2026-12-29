@@ -8,9 +8,10 @@ import { formatMoney } from '../domain/number'
 import { isReady, nextCode, type PriceChange, type PriceDraft as Draft } from '../domain/priceDictation'
 import { useT } from '../i18n'
 import { PriceDictation } from './Dictation'
+import { Fold, Folds, More } from './layout'
 import { Decimal, downloadFile, FileButton, Text, UnitSelect, useUnit } from './common'
 
-function Editor({ item, isNew, last, taken, onClose }: { item: Draft; isNew: boolean; last: boolean; taken: Set<string>; onClose: () => void }) {
+function Editor({ item, isNew, last, taken, onClose, onSaved }: { onSaved: (category: string) => void; item: Draft; isNew: boolean; last: boolean; taken: Set<string>; onClose: () => void }) {
   const t = useT()
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => { form.current?.scrollIntoView({ block: 'nearest' }) }, [])
@@ -27,6 +28,7 @@ function Editor({ item, isNew, last, taken, onClose }: { item: Draft; isNew: boo
         await db.prices.put({
           ...draft, code, nameEs: draft.nameEs.trim(), nameBg: draft.nameBg.trim() || draft.nameEs.trim(), material, labor,
         })
+        onSaved(draft.category)
         onClose()
       }
       await (isNew && last ? build('.list li', save) : save())
@@ -89,7 +91,10 @@ export function PricesScreen() {
   const edit = (item: Draft) => setQueue((q) => [item, ...q.filter((x) => x.id !== item.id)])
   const [pending, setPending] = useState<CsvRow[] | null>(null)
   const [errors, setErrors] = useState<(Omit<CsvError, 'code'> & { code: CsvError['code'] | 'encoding' })[]>([])
+  // Групата на току-що записаното се отваря, за да се вижда къде е отишло.
+  const [shown, setShown] = useState<string | null>(null)
   if (!items) return null
+  const groups = [...new Set(items.map((i) => i.category))]
 
   const read = async ([file]: File[]) => {
     setPending(null)
@@ -105,7 +110,7 @@ export function PricesScreen() {
   const apply = async (replace: boolean) => { await importRows(pending!, replace); setPending(null) }
   const isNew = !!editing && !items.some((i) => i.id === editing.id)
   const editor = editing && (
-    <Editor key={editing.id} item={editing} isNew={isNew} last={queue.length === 1} onClose={() => setQueue((q) => q.filter((x) => x.id !== editing.id))}
+    <Editor key={editing.id} item={editing} isNew={isNew} last={queue.length === 1} onSaved={setShown} onClose={() => setQueue((q) => q.filter((x) => x.id !== editing.id))}
       taken={new Set(items.filter((i) => i.id !== editing.id).map((i) => i.code))} />
   )
 
@@ -122,15 +127,18 @@ export function PricesScreen() {
         const save = async () => {
           const unfinished = await saveDictated(changes, queue)
           setQueue((q) => [...q, ...unfinished])
+          setShown(changes.findLast(isReady)?.item.category ?? null)
         }
         // Непълните се отварят веднага и екранът отива при тях.
         return changes.every(isReady) && !editing ? build('.list li', save) : save()
       }} />
+      <More title={t('csvTitle')}>
       <div className="actions">
         <FileButton label={t('importCsv')} accept=".csv,text/csv,text/plain" onFiles={read} />
         <button onClick={() => downloadFile(new File([toPriceCsv(items)], 'precios.csv', { type: 'text/csv' }))}>{t('exportCsv')}</button>
       </div>
       <p className="muted">{t('csvHelp')}</p>
+      </More>
       {errors.length > 0 && (
         <div className="note warn" role="alert">
           <strong>{t('csvErrors')}</strong>
@@ -148,8 +156,13 @@ export function PricesScreen() {
         </div>
       )}
       {isNew && editor}
+      <Folds>
+      {groups.map((group) => {
+        const own = items.filter((i) => i.category === group)
+        return (
+      <Fold key={group} id={`g ${group}`} icon="prices" title={group || t('other')} open={false} force={shown === group} summary={own.length}>
       <ul className="list">
-        {items.map((i) => (
+        {own.map((i) => (
           <li key={i.id}>
             {editing?.id === i.id ? editor : (
               <button onClick={() => edit(i)}>
@@ -161,6 +174,10 @@ export function PricesScreen() {
           </li>
         ))}
       </ul>
+      </Fold>
+        )
+      })}
+      </Folds>
     </>
   )
 }

@@ -12,7 +12,7 @@ import { catalanName } from '../domain/samplePrices'
 import { LineDictation } from './Dictation'
 import { build } from './build'
 import { lastDeleted, removeItem } from './remove'
-import { Fold, Hero, Working } from './layout'
+import { Fold, Folds, Hero, More, Working } from './layout'
 import { Materials } from './Materials'
 import { AiErrorNote } from './Visit'
 import { quotePdf } from '../pdf'
@@ -108,19 +108,24 @@ function LineCard({ line, lang, detailed, rooms, onChange, onDelete }: {
 }) {
   const t = useT()
   const totals = lineTotals(line)
+  const value = (lang === 'ca' ? line.nameCa : line.nameEs) ?? ''
+  // Готовото име не пречи; решава се при отваряне, за да не избяга полето по време на писане.
+  const [named] = useState(!!value.trim())
+  const name = <Text label={t(lang === 'ca' ? 'nameCa' : 'nameEs')} value={value} onChange={(v) => onChange(lang === 'ca' ? { nameCa: v } : { nameEs: v })} />
   return (
-    <Fold small open={!totals} title={<span className="line-name">{line.nameBg || line.nameEs || t('customLine')}</span>}
+    <Fold small id={line.id} open={!totals} title={<span className="line-name">{line.nameBg || line.nameEs || t('customLine')}</span>}
       summary={totals ? formatMoney(totals.total) : t('incomplete')}>
-      {lang === 'ca'
-        ? <Text label={t('nameCa')} value={line.nameCa ?? ''} onChange={(nameCa) => onChange({ nameCa })} />
-        : <Text label={t('nameEs')} value={line.nameEs} onChange={(nameEs) => onChange({ nameEs })} />}
+      {!named && name}
       <div className="grid four">
         <Decimal label={t('qty')} value={line.qty} onChange={(qty) => onChange({ qty })} />
         <UnitSelect value={line.unit} onChange={(unit) => onChange({ unit })} />
+      </div>
+      {line.unit === 'm2' && <RoomAreas line={line} rooms={rooms} onChange={onChange} />}
+      <div className="grid four prices">
         <Decimal label={t('material')} value={line.material} onChange={(material) => onChange({ material })} />
         <Decimal label={t('labor')} value={line.labor} onChange={(labor) => onChange({ labor })} />
       </div>
-      {line.unit === 'm2' && <RoomAreas line={line} rooms={rooms} onChange={onChange} />}
+      {named && <More title={t(lang === 'ca' ? 'nameCa' : 'nameEs')}>{name}</More>}
       {detailed && <Materials line={line} lang={lang} onChange={onChange} />}
       <div className="title-row">
         <button className="link danger" onClick={(e) => onDelete(e.currentTarget)}>{t('delete')}</button>
@@ -197,7 +202,7 @@ function Totals({ quote, onVat }: { quote: Quote; onVat?: (r: Quote['vatRate']) 
   const t = useT()
   const totals = quoteTotals(quote.lines, quote.vatRate)
   return (
-    <section>
+    <section className="card" data-tone="money">
       <h2>{t('totals')}</h2>
       {onVat && (
         <fieldset className="segmented">
@@ -311,9 +316,14 @@ export function QuoteScreen({ id }: { id: string }) {
         <ApprovedQuote quote={quote} onReopen={() => update({ approved: null })} onDetailed={(detailed) => update({ detailed })} />
       ) : (
         <>
-          <LanguagePicker quote={quote} update={update} />
-          <Fold icon="deadline" title={t('quoteData')} open={!quoteDescription(quote).trim() || !quote.durationDays}
-            summary={`${formatDate(quote.date)}${quote.durationDays ? ` · ${t('durationDays')}: ${quote.durationDays}` : ''}`}>
+          <Folds>
+          <Fold icon="kind" title={t('quoteKind')} open={false}
+            summary={`${lang === 'ca' ? 'Català' : 'Español'} · ${t(quote.detailed ? 'withBreakdown' : 'noBreakdown')}`}>
+            <LanguagePicker quote={quote} update={update} />
+            <DetailedCheck quote={quote} onChange={(detailed) => update({ detailed })} />
+          </Fold>
+          <Fold icon="deadline" title={t('quoteData')} open={false} state={quoteDescription(quote).trim() && quote.durationDays ? 'done' : 'next'}
+            summary={`${formatDate(quote.date)}${quote.durationDays ? ` · ${quote.durationDays} ${t('workDays')}` : ''}`}>
             {lang === 'ca'
               ? <Text label={t('descriptionCa')} multiline value={quote.descriptionCa ?? ''} onChange={(descriptionCa) => update({ descriptionCa })} />
               : <Text label={t('descriptionEs')} multiline value={quote.description} onChange={(description) => update({ description })} />}
@@ -324,9 +334,10 @@ export function QuoteScreen({ id }: { id: string }) {
               <Days label={t('durationDays')} value={quote.durationDays} onChange={(durationDays) => update({ durationDays })} />
             </div>
           </Fold>
+          </Folds>
           <section>
-            <h2>{t('lines')}</h2>
-            <DetailedCheck quote={quote} onChange={(detailed) => update({ detailed })} />
+            <h2>{t('lines')}{quote.lines.length > 0 && ` (${quote.lines.length})`}</h2>
+            <Folds name="lines">
             {quote.lines.map((line, i) => (
               <LineCard key={line.id} line={line} lang={lang} detailed={!!quote.detailed} rooms={site.rooms}
                 onChange={(p) => update((now) => ({ lines: now.lines.map((l) => (l.id === line.id ? { ...l, ...p } : l)) }))}
@@ -336,6 +347,7 @@ export function QuoteScreen({ id }: { id: string }) {
                   restore: () => restoreLine(id, line, i),
                 })} />
             ))}
+            </Folds>
             <LineDictation rooms={site.rooms} onAdd={(added) => build('.fold.small', () => update((now) => ({ lines: [...now.lines, ...added] })))} />
             {picking ? (
               <Picker onClose={() => setPicking(false)} onPick={({ nameBg, nameEs, nameCa, unit, material, labor }) => {
@@ -354,7 +366,7 @@ export function QuoteScreen({ id }: { id: string }) {
             <div className="note">
               <strong>{t('missing')}</strong>
               <ul>{missing.map((m) => <li key={m}>{t(MISSING_LABEL[m])}</li>)}</ul>
-              {missing.some((m) => m.startsWith('company') || m === 'signature') && <p><a href="#/settings">{t('goSettings')}</a></p>}
+              {missing.some((m) => m.startsWith('company') || m === 'signature') && <p><a href={`#/settings/${missing.some((m) => m.startsWith('company')) ? 'company' : 'sign'}`}>{t('goSettings')}</a></p>}
               {missing.some((m) => m === 'clientName' || m === 'address') && <p><a href={`#/site/${site.id}`}>{t('goSite')}</a></p>}
             </div>
           )}

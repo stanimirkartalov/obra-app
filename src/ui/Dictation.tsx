@@ -12,7 +12,7 @@ import { PACKS, type Material, type QuoteLine, type Room } from '../domain/types
 import { useT } from '../i18n'
 import { activeRecording, recordClip, type Clip } from '../recorder'
 import { useStore } from '../store'
-import { Working } from './layout'
+import { More, Working } from './layout'
 import { useUnit } from './common'
 import { AiErrorNote } from './Visit'
 
@@ -149,7 +149,7 @@ function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onA
   return (
     <div className="dictation">
       <button className="wide" disabled={!!visit} onClick={start}>🎤 {label}</button>
-      <p className="muted hint">{visit ? t('dictateBusy') : hint}</p>
+      {visit ? <p className="muted hint">{t('dictateBusy')}</p> : <More title={t('dictateWhat')}><p className="muted">{hint}</p></More>}
       {error === 'mic' && <p className="note warn" role="alert">{t('dictateMic')}</p>}
       {error && error !== 'mic' && <AiErrorNote code={error} />}
       {error && pending.current && (

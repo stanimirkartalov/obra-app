@@ -1,3 +1,4 @@
+import { More } from './layout'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, restoreMaterial } from '../db'
 import { knownMaterials, lineMaterials, materialCost, packsFor, priceFromList } from '../domain/materials'
@@ -74,8 +75,8 @@ export function Materials({ line, lang, onChange }: {
   const { listed, rest } = lineMaterials(line)
   const price = priceFromList(line)
   return (
-    <div className="materials">
-      <h3>{t('materialsUsed')}</h3>
+    <More title={`${t('materialsUsed')}${materials.length ? ` (${materials.length})` : ''}`}>
+      <div className="materials">
       <MaterialDictation onAdd={(added) => build('.material', () => set([...materials, ...added]))} />
       {materials.map((m, i) => (
         <MaterialCard key={m.id} material={m} line={line} lang={lang}
@@ -111,6 +112,7 @@ export function Materials({ line, lang, onChange }: {
           )}
         </>
       )}
-    </div>
+      </div>
+    </More>
   )
 }
