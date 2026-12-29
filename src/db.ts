@@ -1,9 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { BackupData } from './domain/backup'
+import { mergeDay, requestRows, type DayLink, type RequestLink } from './domain/jobs'
 import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Material, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
+import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Job, type Material, type NeedRequest, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -19,6 +20,8 @@ export const db = new Dexie('obra-app') as Dexie & {
   clients: EntityTable<ClientRecord, 'id'>
   payments: EntityTable<Payment, 'id'>
   bought: EntityTable<Bought, 'id'>
+  jobs: EntityTable<Job, 'id'>
+  requests: EntityTable<NeedRequest, 'id'>
 }
 
 db.version(1).stores({
@@ -48,6 +51,8 @@ db.version(5).stores({ clients: 'id, name', sites: 'id, createdAt, clientId' }).
 })
 
 db.version(6).stores({ payments: 'id, siteId', bought: 'id, siteId' })
+
+db.version(7).stores({ jobs: 'id, date', requests: 'id, siteId' })
 
 db.on('populate', () => {
   db.settings.add({
@@ -154,6 +159,7 @@ export const deleteSite = (id: string) =>
     await db.quotes.where('siteId').equals(id).delete()
     await db.payments.where('siteId').equals(id).delete()
     await db.bought.where('siteId').equals(id).delete()
+    await db.requests.where('siteId').equals(id).delete()
     const site = await db.sites.get(id)
     await db.sites.delete(id)
     if (site) await dropBlankClient(site.clientId)
@@ -165,13 +171,32 @@ export const emptySites = () =>
     const blank = await db.sites.filter((s) => isBlank(s.client) && !s.address.trim() && !s.notes.trim() && !s.rooms.length
       && !s.startDate && !s.endDate && !s.done && !s.priority && !s.workerIds?.length).toArray()
     const used = new Set<string>()
-    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts, db.payments])
+    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts, db.payments, db.requests])
       for (const s of blank) if (await table.where('siteId').equals(s.id).count()) used.add(s.id)
     return blank.map((s) => s.id).filter((id) => !used.has(id))
   })
 
 export const setBought = (siteId: string, parts: { id: string; qty: number }[], bought: boolean) =>
   bought ? db.bought.bulkPut(parts.map((p) => ({ ...p, siteId }))) : db.bought.bulkDelete(parts.map((p) => p.id))
+
+/** Линкът описва целия ден на работника. Адресите на клиентите не стоят на телефона му повече от месец. */
+export const saveDay = (link: DayLink) =>
+  db.transaction('rw', db.jobs, async () => {
+    const jobs = mergeDay(link, await db.jobs.where('date').equals(link.date).toArray(), newId)
+    if (jobs) {
+      await db.jobs.where('date').equals(link.date).delete()
+      await db.jobs.bulkAdd(jobs)
+    }
+    await db.jobs.where('date').below(addDays(todayIso(), -30)).delete()
+  })
+
+export const addRequests = (link: RequestLink, siteId: string) =>
+  db.transaction('rw', db.requests, async () => {
+    const rows = requestRows(link, siteId, new Date().toISOString())
+    const known = await db.requests.bulkGet(rows.map((r) => r.id))
+    // Повторен линк може да смени спешността и датата, но не и дали е купено.
+    await db.requests.bulkPut(rows.map((r, i) => ({ ...r, ...(known[i] && { siteId: known[i].siteId, bought: known[i].bought, createdAt: known[i].createdAt }) })))
+  })
 
 export const deleteSites = (ids: string[]) =>
   db.transaction('rw', db.tables, async () => { for (const id of ids) await deleteSite(id) })
@@ -240,6 +265,8 @@ export const readAll = (): Promise<BackupData> =>
     shifts: await db.shifts.toArray(),
     payments: await db.payments.toArray(),
     bought: await db.bought.toArray(),
+    jobs: await db.jobs.toArray(),
+    requests: await db.requests.toArray(),
     settings: await db.settings.toArray(),
   }))
 
@@ -258,5 +285,7 @@ export const replaceAll = (data: BackupData) =>
     await db.shifts.bulkAdd(data.shifts)
     await db.payments.bulkAdd(data.payments)
     await db.bought.bulkAdd(data.bought)
+    await db.jobs.bulkAdd(data.jobs)
+    await db.requests.bulkAdd(data.requests)
     await db.settings.bulkAdd(data.settings.length ? data.settings : current)
   })

@@ -13,6 +13,7 @@ import { StuckNote } from './ui/Health'
 import { lastDeleted, revision, UNDO_MS } from './ui/remove'
 import { useStore } from './store'
 import { MoneyScreen } from './ui/Money'
+import { JobLink, JobsScreen, RequestScreen } from './ui/Jobs'
 import { ShoppingScreen } from './ui/Shopping'
 import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
@@ -32,7 +33,7 @@ function useHash() {
   )
 }
 
-function Screen({ route, id }: { route: string; id: string }) {
+function Screen({ route, id, worker }: { route: string; id: string; worker: boolean }) {
   if (route === 'site') return <SiteScreen key={id} id={id} />
   if (route === 'new') return <NewSite />
   if (route === 'clients') return <ClientList />
@@ -44,8 +45,11 @@ function Screen({ route, id }: { route: string; id: string }) {
   if (route === 'prices') return <PricesScreen />
   if (route === 'money') return <MoneyScreen />
   if (route === 'shopping') return <ShoppingScreen />
+  if (route === 'job') return <JobLink key={id} code={id} />
+  if (route === 'jobs') return <JobsScreen />
+  if (route === 'request') return <RequestScreen key={id} code={id} />
   if (route === 'settings') return <SettingsScreen />
-  return <SiteList />
+  return worker ? <JobsScreen home /> : <SiteList />
 }
 
 function UndoBar() {
@@ -72,6 +76,8 @@ function Shell() {
   const [, route = '', id = ''] = hash.split('/')
   const [failed, setFailed] = useState(false)
   const [applyUpdate, setApplyUpdate] = useState<null | (() => void)>(null)
+  // Телефон на работник: има получени задачи, но няма свои обекти и клиенти.
+  const worker = useLiveQuery(async () => !!(await db.jobs.count()) && !(await db.sites.count() + await db.clients.count())) ?? false
   const auto = useStore(autoState)
   const backupDue = useLiveQuery(async () => {
     const [oldest, settings] = [await db.sites.orderBy('createdAt').first(), await db.settings.get('main')]
@@ -95,7 +101,10 @@ function Shell() {
     return () => removeEventListener('unhandledrejection', onFail)
   }, [])
 
-  const nav: [string, Key & IconName, boolean][] = [
+  const nav: [string, Key & IconName, boolean][] = worker ? [
+    ['#/', 'sites', route !== 'settings'],
+    ['#/settings', 'settings', route === 'settings'],
+  ] : [
     ['#/', 'sites', !['clients', 'client', 'team', 'week', 'prices', 'settings'].includes(route)],
     ['#/clients', 'clients', ['clients', 'client'].includes(route)],
     ['#/team', 'team', ['team', 'week'].includes(route)],
@@ -106,7 +115,7 @@ function Shell() {
     <>
       <nav>
         {nav.map(([href, key, active]) => (
-          <a key={key} href={href} aria-current={active ? 'page' : undefined}><Icon name={key} />{t(key)}</a>
+          <a key={key} href={href} aria-current={active ? 'page' : undefined}><Icon name={key} />{t(worker && key === 'sites' ? 'myJobs' : key)}</a>
         ))}
       </nav>
       <RecordingBar />
@@ -116,7 +125,7 @@ function Shell() {
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
         <AutoBackupNote />
         {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
-        <div className="screen" key={`${hash} ${version}`}><Screen route={route} id={id} /></div>
+        <div className="screen" key={`${hash} ${version}`}><Screen route={route} id={id} worker={worker} /></div>
       </main>
       <UndoBar />
     </>
