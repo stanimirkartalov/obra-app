@@ -30,6 +30,7 @@ export function Send({ text, phone, label, onSent }: { text: string; phone: stri
   }
   return (
     <div className="send" role="group" aria-label={label}>
+      {!canShare && <strong>{label}</strong>}
       {canShare && <button className="primary" onClick={() => void share()}>{label}<small>Viber, Messenger, WhatsApp…</small></button>}
       <a className={`button ${canShare ? '' : 'primary'}`} href={whatsappUrl(phone, text)} target="_blank" rel="noopener noreferrer"
         aria-label={`${label}: WhatsApp`} onClick={onSent}>WhatsApp</a>

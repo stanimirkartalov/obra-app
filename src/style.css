@@ -394,7 +394,7 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .send > * { min-width: 0; margin: 0; }
 .send > button.primary { grid-column: 1 / -1; flex-direction: column; gap: 0; padding: 8px; font-size: 1.05rem; }
 .send > button.primary small { font-weight: 400; }
-.send > :is(small, .field) { grid-column: 1 / -1; }
+.send > :is(small, strong, .field) { grid-column: 1 / -1; }
 .job { padding: 0 14px 14px; overflow: hidden; }
 .job header { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin: 0 -14px 12px; padding: 12px 14px; background: var(--site); color: #fff; }
 .job header h3 { grid-column: 1; margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
