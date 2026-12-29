@@ -26,10 +26,12 @@ export interface AiProvider {
   makeProtocol(transcript: string, rooms: Room[]): Promise<ProtocolDraft>
   /** Превод на текстове за оферта от испански на каталонски, в същия ред. */
   toCatalan(texts: string[]): Promise<string[]>
+  /** Примерна картинка „след ремонта“. Праща се само снимката и описанието. */
+  editPhoto(photo: Blob, wish: string, size: { width: number; height: number }): Promise<Blob>
   writeMessage(questions: string[], lang: MessageLang): Promise<string>
 }
 
-export type AiErrorCode = 'noKey' | 'key' | 'quota' | 'network' | 'service' | 'refused' | 'empty'
+export type AiErrorCode = 'noKey' | 'key' | 'quota' | 'network' | 'service' | 'refused' | 'empty' | 'verify'
 
 export class AiError extends Error {
   constructor(readonly code: AiErrorCode, detail = '') {

@@ -19,11 +19,13 @@ import { AiErrorNote } from './Visit'
 type Step = 'idle' | 'recording' | 'working' | 'review'
 
 /** Майсторът диктува, преглежда разпознатото и чак тогава то се записва. Аудиото е само в паметта. */
-function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onAdd }: {
+function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onAdd, direct = false }: {
   label: string; hint: string; example: string; nothing: string; addLabel: string
   read: (said: string, ai: AiProvider) => Promise<T[]>
   show: (item: T) => ReactNode
   onAdd: (items: T[]) => void
+  /** Без преглед: текстът отива в поле, където и без това се вижда и поправя. */
+  direct?: boolean
 }) {
   const t = useT()
   const visit = useStore(activeRecording)
@@ -78,6 +80,10 @@ function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onA
       const found = await read(said, ai)
       if (run.current !== mine) return
       pending.current = null
+      if (direct) {
+        onAdd(found)
+        return setStep('idle')
+      }
       setText(said)
       setItems(found)
       setSkipped([])
@@ -263,4 +269,11 @@ export function PriceDictation({ onAdd }: { onAdd: (changes: PriceChange[]) => v
         </>
       )} />
   )
+}
+
+/** Казаното влиза като текст в поле. */
+export function TextDictation({ label, onText }: { label: string; onText: (said: string) => void }) {
+  const t = useT()
+  return <Dictation<string> direct label={label} hint={t('visualDictateHint')} example={t('visualExample')} nothing="" addLabel=""
+    read={async (said) => [said]} show={(said) => said} onAdd={([said]) => onText(said)} />
 }

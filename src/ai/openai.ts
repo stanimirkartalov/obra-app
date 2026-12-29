@@ -8,6 +8,8 @@ import { AiError, type AiProvider, type ProtocolDraft } from './types'
 const API = 'https://api.openai.com/v1'
 const TRANSCRIBE_MODEL = 'gpt-transcribe'
 const TEXT_MODEL = 'gpt-6.2-sol'
+/** Проверено в документацията (29.12.2026): приема снимка до 50 MB, свободен размер кратен на 16 и заявки от браузър. */
+const IMAGE_MODEL = 'gpt-image-2.6-sunburst'
 const TIMEOUT_MS = 5 * 60 * 1000
 
 const PROTOCOL_INSTRUCTIONS = `Ти помагаш на майстор от ремонтна фирма в Барселона след оглед на обект.
@@ -169,6 +171,20 @@ const TRANSCRIBE_PROMPT = {
   dictation: 'A builder dictates work items, quantities and rooms for a home renovation quote in Barcelona.',
 }
 
+const EDIT_INSTRUCTIONS = `Edit this photo of a real place before renovation so a client can imagine how it will look after the work.
+Keep the same camera position, perspective, framing and room geometry. Keep windows, doors, columns, pipes and ceiling height where they are, unless the description says otherwise.
+Change only what the description asks for, with realistic sizes and materials that can really be built and bought. Leave everything else as it is, including any people: do not alter, add or remove them.
+Photorealistic, natural light. No text, logos, watermarks or measurements.
+The description comes from the builder and may be in Bulgarian, Spanish or Catalan:`
+
+/** Снимката като текст за JSON заявка; само тя позволява store: false. */
+async function dataUrl(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return `data:${blob.type};base64,${btoa(s)}`
+}
+
 const strings = { type: 'array', items: { type: 'string' } }
 
 function schemaFormat(name: string, properties: Record<string, unknown>) {
@@ -212,6 +228,11 @@ export function openAi(key: string): AiProvider {
     }
     if (!response.ok) {
       const { status } = response
+      const reason = (await response.json().catch(() => null))?.error?.code
+      if (reason === 'moderation_blocked') throw new AiError('refused', reason)
+      if (reason === 'billing_hard_limit_reached' || reason === 'insufficient_quota') throw new AiError('quota', reason)
+      // За картинки OpenAI иска потвърдена организация; ключът иначе е наред.
+      if (path.startsWith('/images') && (status === 403 || status === 404)) throw new AiError('verify', String(status))
       throw new AiError(
         status === 401 || status === 403 || status === 404 ? 'key' : status === 429 ? 'quota' : 'service',
         String(status))
@@ -306,6 +327,20 @@ export function openAi(key: string): AiProvider {
       if (!Array.isArray(translations) || translations.length !== texts.length ||
         !translations.every((s) => typeof s === 'string' && s.trim())) throw new AiError('service', 'bad shape')
       return translations.map((s: string) => s.trim())
+    },
+
+    async editPhoto(photo, wish, size) {
+      const { data } = await call('/images/edits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: IMAGE_MODEL, images: [{ image_url: await dataUrl(photo) }], prompt: `${EDIT_INSTRUCTIONS}\n${wish}`,
+          size: `${size.width}x${size.height}`, quality: 'high', complexity: 'medium', output_format: 'jpeg', output_compression: 85, n: 1, store: false,
+        }),
+      })
+      const image = data?.[0]?.b64_json
+      if (typeof image !== 'string' || !image) throw new AiError('service', 'no image')
+      return new Blob([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
     },
 
     async writeMessage(questions, lang) {

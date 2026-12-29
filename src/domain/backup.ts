@@ -119,7 +119,7 @@ const backup = obj({
   requests: list(obj({ id, siteId: id, worker: str, text: str, urgent: oneOf([true, false]), by: date, createdAt: str, bought: oneOf([true, false]) })),
   settings: list(settings),
   photos: list(obj({
-    id, siteId: id, createdAt: str, data: str, type: oneOf(['image/jpeg', 'image/png', 'image/webp']),
+    id, siteId: id, createdAt: str, data: str, type: oneOf(['image/jpeg', 'image/png', 'image/webp']), beforeId: optional(id), prompt: optional(str),
   })),
 })
 
