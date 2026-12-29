@@ -1,5 +1,6 @@
 import type { DictatedItem } from '../domain/dictation'
 import type { DictatedMaterial } from '../domain/materialDictation'
+import type { DictatedDrawing, Module } from '../domain/drawing'
 import type { MaterialTemplate } from '../domain/materials'
 import type { DictatedPrice } from '../domain/priceDictation'
 import type { DictatedRoom } from '../domain/roomDictation'
@@ -14,11 +15,13 @@ export interface ProtocolDraft {
 /** Всичко, което приложението иска от доставчик. По-късно може да мине през сървър. */
 export interface AiProvider {
   checkKey(): Promise<void>
-  transcribe(audio: Blob, kind?: 'visit' | 'dictation'): Promise<string>
+  transcribe(audio: Blob, kind?: 'visit' | 'dictation' | 'drawing'): Promise<string>
   /** Дейности от диктовка. Към доставчика не се пращат цени и неизречени имена на помещения. */
   readDictation(transcript: string, prices: PriceItem[], rooms: Room[]): Promise<DictatedItem[]>
   /** Помещения на обекта от диктовка. */
   readRooms(transcript: string): Promise<DictatedRoom[]>
+  /** Мебели по една стена. known са вече начертаните, а n в отговора е мястото им в него. */
+  readDrawing(transcript: string, known: Module[], wall: number | null): Promise<DictatedDrawing>
   /** Материали за една дейност. Запомнените цени не се пращат. */
   readMaterials(transcript: string, known: MaterialTemplate[]): Promise<DictatedMaterial[]>
   /** Дейности за ценоразписа. Записаните цени не се пращат. */

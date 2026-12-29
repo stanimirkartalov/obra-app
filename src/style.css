@@ -298,7 +298,7 @@ li.need-line { padding: 6px 0; }
 /* Всяка тема има свой цвят: иконата, рамката и заглавието на отворената част. */
 :is(.fold, .card) { --tone: var(--accent); }
 :is([data-tone='clients'], [data-tone='company']).card { --tone: #1f5f99; }
-:is([data-tone='rooms'], [data-tone='transfer']).card { --tone: #0f766e; }
+:is([data-tone='rooms'], [data-tone='transfer'], [data-tone='drawing']).card { --tone: #0f766e; }
 :is([data-tone='photos'], [data-tone='logo']).card { --tone: #7c3aed; }
 :is([data-tone='visit'], [data-tone='ai']).card { --tone: #be185d; }
 :is([data-tone='quotes'], [data-tone='sign']).card { --tone: #b4500b; }
@@ -428,3 +428,20 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .compare span { position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 99px; background: #17212bcc; color: #fff; font-size: .85rem; font-weight: 650; }
 .compare span + span { left: auto; right: 8px; }
 .compare input { position: absolute; left: 0; bottom: 6px; width: 100%; height: 44px; margin: 0; accent-color: var(--orange); touch-action: pan-y; }
+.plan { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.plan.solid { touch-action: none; cursor: grab; }
+.plan.front g { cursor: grab; }
+.plan text { font-family: system-ui, sans-serif; pointer-events: none; }
+.plan-sizes { width: 100%; border-collapse: collapse; }
+.plan-sizes button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 10px 4px; }
+.plan-sizes button[aria-pressed='true'] { background: #fdf0e4; }
+.plan-sizes b { flex: none; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 99px; background: var(--accent); color: #fff; font-size: .85rem; }
+.plan-sizes span { flex: 1; min-width: 0; }
+.plan-sizes strong { white-space: nowrap; }
+.plan-edit { border: 2px solid var(--orange); }
+.plan-link { display: block; margin-bottom: 12px; text-decoration: none; }
+.plan.small { max-height: 220px; pointer-events: none; }
+.note.bad { background: #fdecea; border: 1px solid #d9827b; }
+.segmented.views label { min-width: 0; padding: 0 8px; justify-content: center; }
+.segmented.views input { position: absolute; opacity: 0; }
+.segmented.views label:has(:checked) { background: var(--accent); color: #fff; }

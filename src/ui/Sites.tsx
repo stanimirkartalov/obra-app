@@ -11,6 +11,7 @@ import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
+import { Drawings } from './DrawingScreen'
 import { BeforeAfter, PhotoImage } from './BeforeAfter'
 import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
@@ -273,6 +274,7 @@ export function SiteScreen({ id }: { id: string }) {
         }))}>{t('addRoom')}</button>
       </Fold>
       <Photos siteId={id} />
+      <Drawings siteId={id} />
       <BeforeAfter siteId={id} />
       <Recordings siteId={id} />
       <h2 className="step"><span>2</span>{t('stepQuote')}</h2>

@@ -12,6 +12,7 @@ const ICONS = {
   deadline: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   rooms: 'M4 4h16v16H4zM4 12h8M12 4v16',
   photos: 'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+  drawing: 'M3 21V3l18 18zM7 17v-4l4 4zM3 8h2M3 12h2',
   visit: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3M6 12a6 6 0 0 0 12 0M12 18v3',
   quotes: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7',
   money: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 9v.01M18 15v.01',

@@ -1,3 +1,4 @@
+import { MODULES, type Drawing } from './drawing'
 import { linkClients } from './clients'
 import {
   MATERIAL_UNITS, MESSAGE_LANGS, PAYMENT_KINDS, ROOM_KINDS, SIZE_UNITS, SURFACES, UNITS, VAT_RATES,
@@ -17,11 +18,12 @@ export interface BackupData {
   bought: Bought[]
   jobs: Job[]
   requests: NeedRequest[]
+  drawings: Drawing[]
   settings: Settings[]
 }
 
 const FORMAT = 'obra-app-backup'
-const VERSION = 7 // 1: преди протоколите, 2: преди работниците, 3: преди графика, 4: преди клиентите, 5: преди плащанията
+const VERSION = 8 // 7: преди чертежите, 1: преди протоколите, 2: преди работниците, 3: преди графика, 4: преди клиентите, 5: преди плащанията
 
 async function toBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
@@ -117,6 +119,10 @@ const backup = obj({
     sent: oneOf([true, false]), tasks: list(obj({ text: str, done: oneOf([true, false]) })), part: optional(oneOf(['am', 'pm'])),
   })),
   requests: list(obj({ id, siteId: id, worker: str, text: str, urgent: oneOf([true, false]), by: date, createdAt: str, bought: oneOf([true, false]) })),
+  drawings: list(obj({
+    id, siteId: id, createdAt: str, name: str, wall: intOrNull, ceiling: int,
+    items: list(obj({ id, kind: oneOf(MODULES), x: int, y: int, w: int, h: int, d: int, guess: optional(oneOf([true, false])) })),
+  })),
   settings: list(settings),
   photos: list(obj({
     id, siteId: id, createdAt: str, data: str, type: oneOf(['image/jpeg', 'image/png', 'image/webp']), beforeId: optional(id), prompt: optional(str),
@@ -129,21 +135,22 @@ export class BackupError extends Error {}
 export function readBackup(text: string): BackupData {
   try {
     const raw = JSON.parse(text)
-    if (raw?.format !== FORMAT || ![1, 2, 3, 4, 5, 6, VERSION].includes(raw.version)) throw new BackupError()
+    if (raw?.format !== FORMAT || ![1, 2, 3, 4, 5, 6, 7, VERSION].includes(raw.version)) throw new BackupError()
     if (raw.version < 2) raw.protocols = []
     if (raw.version < 3) raw.workers = []
     if (raw.version < 4) raw.shifts = []
     if (raw.version < 5) raw.clients = []
     if (raw.version < 6) Object.assign(raw, { payments: [], bought: [] })
     if (raw.version < 7) Object.assign(raw, { jobs: [], requests: [] })
+    if (raw.version < 8) raw.drawings = []
     if (!backup(raw)) throw new BackupError()
     const photos = raw.photos.map(
       ({ data, type, ...meta }: { data: string; type: string }) =>
         ({ ...meta, blob: fromBase64(data, type) }) as Photo,
     )
-    const { prices, quotes, protocols, workers, shifts, payments, bought, jobs, requests, settings } = raw
+    const { prices, quotes, protocols, workers, shifts, payments, bought, jobs, requests, drawings, settings } = raw
     const { sites, clients } = linkClients(raw.sites, raw.clients, () => crypto.randomUUID())
-    return { clients, sites, prices, quotes, protocols, workers, shifts, payments, bought, jobs, requests, settings, photos }
+    return { clients, sites, prices, quotes, protocols, workers, shifts, payments, bought, jobs, requests, drawings, settings, photos }
   } catch {
     throw new BackupError('invalid backup')
   }

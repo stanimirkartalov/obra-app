@@ -4,6 +4,7 @@ import { db, newId } from '../db'
 import { lineFromDictation } from '../domain/dictation'
 import { materialFromDictation } from '../domain/materialDictation'
 import { knownMaterials, materialCost } from '../domain/materials'
+import { applyDictation, onFloor, type Drawing } from '../domain/drawing'
 import { formatMoney, formatQty } from '../domain/number'
 import { isReady, priceFromDictation, type PriceChange } from '../domain/priceDictation'
 import { roomsFromDictation, type RoomChange } from '../domain/roomDictation'
@@ -19,13 +20,14 @@ import { AiErrorNote } from './Visit'
 type Step = 'idle' | 'recording' | 'working' | 'review'
 
 /** Майсторът диктува, преглежда разпознатото и чак тогава то се записва. Аудиото е само в паметта. */
-function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onAdd, direct = false }: {
+function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onAdd, direct = false, about = 'dictation' }: {
   label: string; hint: string; example: string; nothing: string; addLabel: string
   read: (said: string, ai: AiProvider) => Promise<T[]>
   show: (item: T) => ReactNode
   onAdd: (items: T[]) => void
   /** Без преглед: текстът отива в поле, където и без това се вижда и поправя. */
   direct?: boolean
+  about?: 'dictation' | 'drawing'
 }) {
   const t = useT()
   const visit = useStore(activeRecording)
@@ -68,7 +70,7 @@ function Dictation<T>({ label, hint, example, nothing, addLabel, read, show, onA
     try {
       const ai = getAi()
       if (pending.current instanceof Blob) {
-        const said = pending.current.size ? await ai.transcribe(pending.current, 'dictation') : ''
+        const said = pending.current.size ? await ai.transcribe(pending.current, about) : ''
         if (run.current !== mine) return
         if (!said) {
           pending.current = null
@@ -276,4 +278,21 @@ export function TextDictation({ label, onText }: { label: string; onText: (said:
   const t = useT()
   return <Dictation<string> direct label={label} hint={t('visualDictateHint')} example={t('visualExample')} nothing="" addLabel=""
     read={async (said) => [said]} show={(said) => said} onAdd={([said]) => onText(said)} />
+}
+
+/** Казаното веднага става чертеж; преглежда се на самия чертеж и се връща с „Върни“. */
+export function DrawingDictation({ drawing, onDraw }: { drawing: Drawing; onDraw: (next: Drawing, said: string) => void }) {
+  const t = useT()
+  const now = useRef(drawing)
+  now.current = drawing
+  return <Dictation<{ said: string; next: Drawing }> direct about="drawing" label={t(drawing.items.length ? 'drawingFix' : 'drawingDictate')}
+    hint={t('drawingHint')} example={t(drawing.items.length ? 'drawingFixExample' : 'drawingExample')} nothing="" addLabel=""
+    read={async (said, ai) => {
+      // Моделът вижда елементите отляво надясно, както са номерирани на чертежа.
+      const base = { ...now.current, items: [...now.current.items].sort((a, b) => Number(!onFloor(a)) - Number(!onFloor(b)) || a.x - b.x || a.y - b.y) }
+      const read = await ai.readDrawing(said, base.items, base.wall)
+      if (!read.items.length && !base.items.length && read.wall === null) throw new AiError('empty')
+      return [{ said, next: applyDictation(base, read, newId) }]
+    }}
+    show={() => null} onAdd={([r]) => onDraw(r.next, r.said)} />
 }
