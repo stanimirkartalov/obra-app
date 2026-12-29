@@ -149,7 +149,7 @@ describe('резервно копие', () => {
     bought: [{ id: 'mat', siteId: 's', qty: 200 }],
     jobs: [{ id: 'j', siteId: 's', date: '2027-01-04', at: 1, worker: 'w', phone: '', address: 'a', tasks: [{ text: 'т', done: true }], need: [{ text: 'гипс', urgent: true, by: '2027-01-05' }], needId: 'n', sent: false }],
     requests: [{ id: 'n:x', siteId: 's', worker: 'w', text: 'x', urgent: true, by: '', createdAt: '', bought: false }],
-    drawings: [{ id: 'dr', siteId: 's', createdAt: '', name: '', wall: null, ceiling: 2500, items: [{ id: 'm', kind: 'sink', x: 0, y: 0, w: 600, h: 860, d: 600, guess: true }] }],
+    drawings: [{ id: 'dr', siteId: 's', createdAt: '', name: '', wall: null, sideWall: 2400, ceiling: 2500, items: [{ id: 'm', kind: 'sink', side: 'left', x: 0, y: 0, w: 600, h: 860, d: 600, guess: true }] }],
     settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
   })
   it('връща същите данни и снимки', async () => {

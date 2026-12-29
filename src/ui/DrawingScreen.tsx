@@ -1,11 +1,11 @@
-import { useContext, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { Fragment, useContext, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createDrawing, db, newId } from '../db'
 import {
-  alignUpper, bodyOf, canHaveTop, check, cm, DEFAULTS, hasDoors, KIND_NAMES, moduleName, move, MODULES, onFloor, place, resize, step, topOf, withTop,
-  type Drawing, type Module, type ModuleKind, type TopKind,
+  alignUpper, bodyOf, canHaveTop, check, cm, DEFAULTS, hasDoors, KIND_NAMES, makeCorner, moduleName, move, MODULES, place, resize, SIDES, sideOf, step, stuckInCorner, topOf, toWall, usedSides, withTop,
+  type Drawing, type Module, type ModuleKind, type Side, type TopKind,
 } from '../domain/drawing'
-import { frontView, numbered, solidView, topView, type Picture, type Shape } from '../domain/drawingArt'
+import { frontView, numbered, solidView, startAngle, topView, type Picture, type Shape } from '../domain/drawingArt'
 import type { MessageLang } from '../domain/types'
 import { drawingPdf } from '../drawingPdf'
 import { LangContext, useT } from '../i18n'
@@ -34,18 +34,18 @@ function Plan({ picture, className, label, ...events }: {
 }
 
 /** Местене с пръст: докато трае, чертежът се смята наново от началното положение и се записва накрая. */
-function Front({ drawing, selected, onSelect, onMove }: {
-  drawing: Drawing; selected: string; onSelect: (id: string) => void; onMove: (items: Module[]) => void
+function Front({ drawing, side, selected, onSelect, onMove }: {
+  drawing: Drawing; side: Side; selected: string; onSelect: (id: string) => void; onMove: (items: Module[]) => void
 }) {
   const t = useT()
   const [moved, setMoved] = useState<Module[] | null>(null)
   const drag = useRef<{ id: string; from: number; x: number; scale: number; on: boolean; items: Module[] } | null>(null)
-  const picture = useMemo(() => frontView(moved ? { ...drawing, items: moved } : drawing, selected), [drawing, moved, selected])
+  const picture = useMemo(() => frontView(moved ? { ...drawing, items: moved } : drawing, selected, side), [drawing, moved, selected, side])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     const id = (e.target as Element).closest('[data-id]')?.getAttribute('data-id')
     const m = drawing.items.find((i) => i.id === id)
     if (!m || e.button) return
-    drag.current = { id: m.id, from: e.clientX, x: m.x, scale: picture.box[2] / e.currentTarget.getBoundingClientRect().width, on: false, items: drawing.items }
+    drag.current = { id: m.id, from: e.clientX, x: m.x, scale: (side === 'left' ? -1 : 1) * picture.box[2] / e.currentTarget.getBoundingClientRect().width, on: false, items: drawing.items }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const go = (e: PointerEvent) => {
@@ -70,7 +70,7 @@ function Front({ drawing, selected, onSelect, onMove }: {
 
 function Solid({ drawing }: { drawing: Drawing }) {
   const t = useT()
-  const [[turn, tilt], setAngle] = useState([-0.5, 0.35])
+  const [[turn, tilt], setAngle] = useState(() => startAngle(drawing))
   const last = useRef<[number, number] | null>(null)
   const picture = useMemo(() => solidView(drawing, turn, tilt), [drawing, turn, tilt])
   const between = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -88,6 +88,13 @@ function Solid({ drawing }: { drawing: Drawing }) {
   )
 }
 
+const WALL = { back: 'wallBack', left: 'wallLeft', right: 'wallRight' } as const
+const GROUPS: [string, ModuleKind[]][] = [
+  ['groupKitchen', ['base', 'drawers', 'sink', 'hob', 'oven', 'dishwasher', 'washer', 'corner', 'upper', 'hood', 'fridge', 'tall']],
+  ['groupBedroom', ['bed', 'nightstand', 'wardrobe', 'desk', 'shelves']],
+  ['groupBathroom', ['toilet', 'bidet', 'bathtub', 'shower', 'mirror']],
+  ['groupRoom', ['window', 'door', 'radiator', 'other']],
+]
 const mm = (v: number | null, max = 30000) => (v === null ? null : Math.min(max, Math.round(v / 10)))
 
 function Edit({ drawing, module: m, onItems, onDelete }: {
@@ -111,8 +118,8 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
       {m.guess && <p className="note warn">{t('drawingGuess')}</p>}
       <div className="grid three">{size('w', t('dimW'))}{size('h', t('dimH'))}{size('d', t('dimD'))}</div>
       <div className="actions">
-        <button onClick={() => onItems(step(drawing, m.id, -1))}>← {t('moveLeft')}</button>
-        <button onClick={() => onItems(step(drawing, m.id, 1))}>{t('moveRight')} →</button>
+        <button onClick={() => onItems(step(drawing, m.id, m.side === 'left' ? 1 : -1))}>← {t('moveLeft')}</button>
+        <button onClick={() => onItems(step(drawing, m.id, m.side === 'left' ? -1 : 1))}>{t('moveRight')} →</button>
         <button className="danger" onClick={onDelete}>{t('delete')}</button>
       </div>
       <Field label={t('dimKind')}>{(id) => (
@@ -142,8 +149,13 @@ function Edit({ drawing, module: m, onItems, onDelete }: {
           )}</Field>
         </div>
       )}
-      <More title={`${t('dimX')}, ${t('dimY')}`}>
-        <div className="grid">{size('x', t('dimX'))}{size('y', t('dimY'))}</div>
+      <More title={`${t('wallOf')}, ${t(m.side ? 'dimCorner' : 'dimX')}, ${t('dimY')}`}>
+        <Field label={t('wallOf')}>{(id) => (
+          <select id={id} value={sideOf(m)} onChange={(e) => onItems(toWall(drawing, m.id, e.target.value as Side))}>
+            {SIDES.map((k) => <option key={k} value={k}>{t(WALL[k])}</option>)}
+          </select>
+        )}</Field>
+        <div className="grid">{size('x', t(m.side ? 'dimCorner' : 'dimX'))}{size('y', t('dimY'))}</div>
       </More>
     </div>
   )
@@ -186,23 +198,32 @@ export function DrawingScreen({ id }: { id: string }) {
   const names = KIND_NAMES[lang]
   const [drawing, update] = useRecord(db.drawings, id)
   const [view, setView] = useState<'front' | 'solid' | 'top'>('front')
-  const [selected, setSelected] = useState('')
+  const [selected, setChosen] = useState('')
+  const [side, setSide] = useState<Side>('back')
   const [said, setSaid] = useState('')
   const [missed, setMissed] = useState('')
   // Предишните положения са само докато екранът е отворен; писането в едно поле е една стъпка.
-  const [past, setPast] = useState<{ key: string; was: Pick<Drawing, 'items' | 'wall' | 'ceiling'> }[]>([])
+  const [past, setPast] = useState<{ key: string; was: Pick<Drawing, 'items' | 'wall' | 'sideWall' | 'ceiling'> }[]>([])
   if (!drawing) return <Loading value={drawing} />
 
   const change = (patch: Partial<Drawing>, key = '') => {
-    const { items, wall, ceiling } = drawing
-    setPast((p) => (key && p.at(-1)?.key === key ? p : [...p, { key, was: { items, wall, ceiling } }].slice(-50)))
+    const { items, wall, sideWall, ceiling } = drawing
+    setPast((p) => (key && p.at(-1)?.key === key ? p : [...p, { key, was: { items, wall, sideWall, ceiling } }].slice(-50)))
     update(patch)
   }
   const setItems = (items: Module[], key?: string) => change({ items }, key)
   const undo = () => { update(past.at(-1)!.was); setPast(past.slice(0, -1)); setSaid(''); setMissed('') }
   const rows = numbered(drawing.items)
+  const setSelected = (chosen: string) => {
+    setChosen(chosen)
+    const m = drawing.items.find((i) => i.id === chosen)
+    if (m) setSide(sideOf(m))
+  }
   const current = drawing.items.find((m) => m.id === selected)
-  const { used, left, overlaps, tooTall } = check(drawing)
+  const { walls, overlaps, tooTall, tooDeep } = check(drawing)
+  const [{ used, left }] = walls
+  const stuck = stuckInCorner(drawing)
+  const sides = usedSides(drawing)
   const aligned = alignUpper(drawing).every((m, i) => m.x === drawing.items[i].x && m.w === drawing.items[i].w)
   const nameOf = (m: Module) => `${rows.indexOf(m) + 1}. ${moduleName(m, lang)}`
   return (
@@ -210,11 +231,19 @@ export function DrawingScreen({ id }: { id: string }) {
       <a className="back" href={`#/site/${drawing.siteId}`}>‹ {t('site')}</a>
       <Hero eyebrow={t('drawings')} title={drawing.name || t('drawing')}
         subtitle={rows.length ? `${t('drawingUsed')} ${cm(used)} ${t('cmUnit')}${left !== null && left >= 0 ? ` · ${t('drawingLeft')} ${cm(left)} ${t('cmUnit')}` : ''}` : undefined} />
-      <DrawingDictation drawing={drawing} onDraw={({ items, wall, ceiling }, text, not) => { change({ items, wall, ceiling }); setSelected(''); setSaid(text); setMissed(not) }} />
+      <DrawingDictation drawing={drawing} onDraw={({ items, wall, sideWall, ceiling }, text, not) => { change({ items, wall, sideWall, ceiling }); setSide('back'); setSelected(''); setSaid(text); setMissed(not) }} />
       {said && <p className="muted">{t('drawingHeard')}: „{said}“</p>}
       {missed && <p className="note warn" role="alert">{t('drawingMissed')}: {missed}</p>}
       {past.length > 0 && <div className="actions"><button onClick={undo}>↶ {t('undo')}</button></div>}
-      {left !== null && left < 0 && <p className="note bad" role="alert"><strong>{t('drawingOver')} {cm(-left)} {t('cmUnit')}</strong></p>}
+      {walls.map((w) => w.left !== null && w.left < 0 && (
+        <p className="note bad" role="alert" key={w.side}><strong>{sides.length > 1 && `${t(WALL[w.side])}: `}{t('drawingOver')} {cm(-w.left)} {t('cmUnit')}</strong></p>
+      ))}
+      {tooDeep.map((m) => <p className="note bad" key={m.id}>{t('drawingDeep')}: {nameOf(m)}</p>)}
+      {stuck.map((m) => (
+        <div className="note warn" key={m.id}>{nameOf(m)}: {t('drawingStuck')}
+          {canHaveTop(m.kind) && <div className="actions"><button onClick={() => setItems(makeCorner(drawing, m.id))}>{t('drawingMakeCorner')}</button></div>}
+        </div>
+      ))}
       {overlaps.map(([a, b]) => <p className="note bad" key={a.id + b.id}>{t('drawingOverlap')}: {nameOf(a)} + {nameOf(b)}</p>)}
       {tooTall.length > 0 && <p className="note warn">{t('drawingHigh')}: {tooTall.map(nameOf).join(', ')}</p>}
       {rows.length === 0 ? <p className="card">{t('drawingEmpty')}</p> : (
@@ -224,7 +253,14 @@ export function DrawingScreen({ id }: { id: string }) {
               <label key={v}><input type="radio" name="planView" checked={view === v} onChange={() => setView(v)} />{t(label)}</label>
             ))}
           </fieldset>
-          {view === 'front' && <Front drawing={drawing} selected={selected} onSelect={setSelected} onMove={setItems} />}
+          {view === 'front' && (
+            <fieldset className="segmented views walls">
+              {(['left', 'back', 'right'] as const).map((k) => (
+                <label key={k}><input type="radio" name="planWall" checked={side === k} onChange={() => { setSide(k); setChosen('') }} />{t(WALL[k])}</label>
+              ))}
+            </fieldset>
+          )}
+          {view === 'front' && <Front drawing={drawing} side={side} selected={selected} onSelect={setSelected} onMove={setItems} />}
           {view === 'solid' && <Solid drawing={drawing} />}
           {view === 'top' && <Plan className="top" picture={topView(drawing, selected)} label={t('viewTop')} />}
           <p className="muted hint">{view === 'top' ? '' : t(view === 'front' ? 'drawingDrag' : 'drawingTurn')}</p>
@@ -234,28 +270,36 @@ export function DrawingScreen({ id }: { id: string }) {
           <h2>{t('drawingSizes')}</h2>
           <div className="plan-sizes card">
             {rows.map((m, i) => (
-              <button key={m.id} aria-pressed={m.id === selected} onClick={() => setSelected(m.id === selected ? '' : m.id)}>
+              <Fragment key={m.id}>
+              {sides.length > 1 && (i === 0 || rows[i - 1].side !== m.side) && <h3>{t('wallOf')}: {t(WALL[sideOf(m)])}</h3>}
+              <button aria-pressed={m.id === selected} onClick={() => setSelected(m.id === selected ? '' : m.id)}>
                 <b>{i + 1}</b><span>{moduleName(m, lang)}{m.guess && <small className="muted"> ({t('drawingGuess')})</small>}</span>
                 <strong>{cm(m.w)} × {cm(m.h)} × {cm(m.d)}</strong>
               </button>
+              </Fragment>
             ))}
           </div>
         </>
       )}
       <Field label={t('drawingAdd')}>{(fid) => (
         <select id={fid} value="" onChange={(e) => {
-          const m = place(drawing, e.target.value as ModuleKind, newId())
+          const m = place(drawing, e.target.value as ModuleKind, newId(), rows.length ? side : 'back')
           setItems([...drawing.items, m])
-          setSelected(m.id)
+          setChosen(m.id)
         }}>
           <option value="" disabled>{t('drawingAdd')}</option>
-          {MODULES.map((k) => <option key={k} value={k}>{names[k]} ({cm(DEFAULTS[k].w)} {t('cmUnit')})</option>)}
+          {GROUPS.map(([g, kinds]) => (
+            <optgroup key={g} label={t(g as 'groupKitchen')}>
+              {kinds.map((k) => <option key={k} value={k}>{names[k]} ({cm(DEFAULTS[k].w)} {t('cmUnit')})</option>)}
+            </optgroup>
+          ))}
         </select>
       )}</Field>
       <section className="card">
         <h2>{t('drawingRoom')}</h2>
         <div className="grid">
           <Decimal label={t('drawingWall')} value={drawing.wall === null ? null : drawing.wall * 10} onChange={(v) => change({ wall: mm(v) || null }, 'wall')} />
+          <Decimal label={t('drawingSideWall')} value={drawing.sideWall ? drawing.sideWall * 10 : null} onChange={(v) => change({ sideWall: mm(v) || null }, 'sideWall')} />
           <Decimal label={t('drawingCeiling')} value={drawing.ceiling * 10} onChange={(v) => { const h = mm(v, 9990); if (h) change({ ceiling: h }, 'ceiling') }} />
         </div>
         <Text label={t('drawingName')} value={drawing.name} onChange={(name) => update({ name })} />
@@ -277,7 +321,7 @@ export function Drawings({ siteId }: { siteId: string }) {
       {all?.map((d, i) => (
         <a className="plan-link" key={d.id} href={`#/drawing/${d.id}`} aria-label={d.name || `${t('drawing')} ${i + 1}`}>
           <strong>{d.name || `${t('drawing')} ${i + 1}`}</strong>
-          {d.items.some(onFloor) && <Plan className="small" picture={solidView(d, -0.5, 0.35)} label={t('viewSolid')} />}
+          {d.items.length > 0 && <Plan className="small" picture={solidView(d, ...startAngle(d))} label={t('viewSolid')} />}
         </a>
       ))}
       <button className="primary" onClick={() => buildOnce('.hero', async () => { location.hash = `#/drawing/${await createDrawing(siteId)}` })}>{t('newDrawing')}</button>

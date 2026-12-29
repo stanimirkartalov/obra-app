@@ -133,14 +133,14 @@ it('картинка: отказът и непотвърдената орган�
 })
 
 it('чертеж: мерките са в сантиметри, а номерата се броят от 1', async () => {
-  const item = { n: 1, kind: 'base', top: 'sink', doors: null, leaves: null, width: 60, height: null, depth: null, bottom: null, gap: null, above: null }
-  reply(output({ missed: ' червен цвят ', wall: 300, ceiling: null, items: [item, { ...item, n: null, kind: 'upper', top: null, width: null, above: 1 }] }))
-  const read = () => ai.readDrawing('мивката 60', [{ id: 'тайно', kind: 'sink', x: 0, y: 0, w: 450, h: 860, d: 600 }], 3000)
+  const item = { n: 1, kind: 'base', side: null, top: 'sink', doors: null, leaves: null, width: 60, height: null, depth: null, bottom: null, gap: null, above: null }
+  reply(output({ missed: ' червен цвят ', wall: 300, sideWall: null, ceiling: null, items: [item, { ...item, n: null, kind: 'upper', top: null, width: null, above: 1 }] }))
+  const read = () => ai.readDrawing('мивката 60', [{ id: 'тайно', kind: 'sink', x: 0, y: 0, w: 450, h: 860, d: 600 }], 3000, null)
   expect(await read()).toMatchObject({ missed: 'червен цвят', wall: 300, items: [{ n: 0, above: null, width: 60 }, { n: null, above: 0 }] })
   expect(JSON.parse(JSON.parse(sent()[1].body as string).input)).toEqual({
-    wall: 300, known: [{ n: 1, kind: 'base', top: 'sink', doors: null, leaves: null, left: 0, bottom: 0, width: 45, height: 86, depth: 60 }], transcript: 'мивката 60' })
-  for (const bad of [{ ...item, kind: 'x' }, { ...item, kind: 'hob' }, { ...item, top: 'x' }, { ...item, doors: 'x' }, { ...item, width: '60' }, null]) {
-    reply(output({ wall: null, ceiling: null, items: [bad] }))
+    wall: 300, sideWall: null, known: [{ n: 1, kind: 'base', side: 'back', top: 'sink', doors: null, leaves: null, start: 0, bottom: 0, width: 45, height: 86, depth: 60 }], transcript: 'мивката 60' })
+  for (const bad of [{ ...item, kind: 'x' }, { ...item, kind: 'hob' }, { ...item, top: 'x' }, { ...item, doors: 'x' }, { ...item, side: 'front' }, { ...item, width: '60' }, null]) {
+    reply(output({ wall: null, sideWall: null, ceiling: null, items: [bad] }))
     await fails(read(), 'service')
   }
 })
