@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { CEILING, type Drawing } from './domain/drawing'
 import type { BackupData } from './domain/backup'
 import { mergeDay, requestRows, type PlanLink, type RequestLink } from './domain/jobs'
 import { isBlank, linkClients } from './domain/clients'
@@ -23,6 +24,7 @@ export const db = new Dexie('obra-app') as Dexie & {
   bought: EntityTable<Bought, 'id'>
   jobs: EntityTable<Job, 'id'>
   requests: EntityTable<NeedRequest, 'id'>
+  drawings: EntityTable<Drawing, 'id'>
 }
 
 db.version(1).stores({
@@ -54,6 +56,8 @@ db.version(5).stores({ clients: 'id, name', sites: 'id, createdAt, clientId' }).
 db.version(6).stores({ payments: 'id, siteId', bought: 'id, siteId' })
 
 db.version(7).stores({ jobs: 'id, date', requests: 'id, siteId' })
+
+db.version(8).stores({ drawings: 'id, siteId' })
 
 db.on('populate', () => {
   db.settings.add({
@@ -214,6 +218,7 @@ export const deleteSite = (id: string) =>
     await db.payments.where('siteId').equals(id).delete()
     await db.bought.where('siteId').equals(id).delete()
     await db.requests.where('siteId').equals(id).delete()
+    await db.drawings.where('siteId').equals(id).delete()
     const site = await db.sites.get(id)
     await db.sites.delete(id)
     if (site) await dropBlankClient(site.clientId)
@@ -225,7 +230,7 @@ export const emptySites = () =>
     const blank = await db.sites.filter((s) => isBlank(s.client) && !s.address.trim() && !s.notes.trim() && !s.rooms.length
       && !s.startDate && !s.endDate && !s.done && !s.priority && !s.workerIds?.length).toArray()
     const used = new Set<string>()
-    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts, db.payments, db.requests])
+    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts, db.payments, db.requests, db.drawings])
       for (const s of blank) if (await table.where('siteId').equals(s.id).count()) used.add(s.id)
     return blank.map((s) => s.id).filter((id) => !used.has(id))
   })
@@ -258,6 +263,12 @@ export const addRequests = (link: RequestLink, siteId: string) =>
 
 export const deleteSites = (ids: string[]) =>
   db.transaction('rw', db.tables, async () => { for (const id of ids) await deleteSite(id) })
+
+export async function createDrawing(siteId: string) {
+  const id = newId()
+  await db.drawings.add({ id, siteId, createdAt: new Date().toISOString(), name: '', wall: null, ceiling: CEILING, items: [] })
+  return id
+}
 
 /** Броячът се пази отделно, за да не се повтори номер след изтрита оферта. */
 export const createQuote = (siteId: string) =>
@@ -325,6 +336,7 @@ export const readAll = (): Promise<BackupData> =>
     bought: await db.bought.toArray(),
     jobs: await db.jobs.toArray(),
     requests: await db.requests.toArray(),
+    drawings: await db.drawings.toArray(),
     settings: await db.settings.toArray(),
   }))
 
@@ -345,5 +357,6 @@ export const replaceAll = (data: BackupData) =>
     await db.bought.bulkAdd(data.bought)
     await db.jobs.bulkAdd(data.jobs)
     await db.requests.bulkAdd(data.requests)
+    await db.drawings.bulkAdd(data.drawings)
     await db.settings.bulkAdd(data.settings.length ? data.settings : current)
   })

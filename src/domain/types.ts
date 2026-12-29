@@ -115,6 +115,9 @@ export interface Photo {
   siteId: string
   blob: Blob
   createdAt: string
+  /** Само при картинка „след“: снимката, от която е направена, и описанието. */
+  beforeId?: string
+  prompt?: string
 }
 
 /** Чака обработка. Изтрива се заедно с аудиото, щом протоколът е готов. */

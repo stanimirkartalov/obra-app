@@ -149,6 +149,7 @@ describe('резервно копие', () => {
     bought: [{ id: 'mat', siteId: 's', qty: 200 }],
     jobs: [{ id: 'j', siteId: 's', date: '2027-01-04', at: 1, worker: 'w', phone: '', address: 'a', tasks: [{ text: 'т', done: true }], need: [{ text: 'гипс', urgent: true, by: '2027-01-05' }], needId: 'n', sent: false }],
     requests: [{ id: 'n:x', siteId: 's', worker: 'w', text: 'x', urgent: true, by: '', createdAt: '', bought: false }],
+    drawings: [{ id: 'dr', siteId: 's', createdAt: '', name: '', wall: null, ceiling: 2500, items: [{ id: 'm', kind: 'sink', x: 0, y: 0, w: 600, h: 860, d: 600, guess: true }] }],
     settings: [{ key: 'main', lang: 'bg', company, quoteCounter: 3, lastBackupAt: '' }],
   })
   it('връща същите данни и снимки', async () => {
@@ -174,7 +175,9 @@ describe('резервно копие', () => {
     expect(() => readBackup(remote)).toThrow(BackupError)
   })
   it('приема копия от старите версии', async () => {
-    const { jobs: _j, requests: _r, ...sixth } = JSON.parse(await (await createBackup(data())).text())
+    const { drawings: _d, ...seventh } = JSON.parse(await (await createBackup(data())).text())
+    expect(readBackup(JSON.stringify({ ...seventh, version: 7 }))).toMatchObject({ drawings: [], jobs: [{ id: 'j' }] })
+    const { jobs: _j, requests: _r, ...sixth } = seventh
     expect(readBackup(JSON.stringify({ ...sixth, version: 6 }))).toMatchObject({ jobs: [], requests: [], bought: [{ id: 'mat' }] })
     const { payments: _y, bought: _b, ...fifth } = sixth
     expect(readBackup(JSON.stringify({ ...fifth, version: 5 }))).toMatchObject({ payments: [], bought: [], clients: [{ id: fifth.clients[0].id }] })
@@ -201,7 +204,7 @@ describe('резервно копие', () => {
   })
   it('отказва чужд или повреден файл', async () => {
     const good = await (await createBackup(data())).text()
-    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":7', '"version":8'), good.replace('"amount":36300', '"amount":-1'), good.replace('"amount":36300', '"amount":0'), good.replace('"date":"2027-01-04"', '"date":""'), good.replace('"done":false', '"done":1'),
+    for (const bad of ['', '{}', 'null', good.slice(0, -5), good.replace('"version":8', '"version":9'), good.replace('"amount":36300', '"amount":-1'), good.replace('"amount":36300', '"amount":0'), good.replace('"date":"2027-01-04"', '"date":""'), good.replace('"done":false', '"done":1'),
       good.replace('"vatRate":21', '"vatRate":4'), good.replace('"area":1250', '"area":"12"')])
       expect(() => readBackup(bad)).toThrow(BackupError)
   })

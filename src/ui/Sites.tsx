@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { assignClient, createQuote, createSite, db, deleteSite, deleteSites, emptySites, newId, restoreRoom, updateClient } from '../db'
 import { formatDate, quoteTotals, todayIso } from '../domain/quote'
@@ -6,11 +6,13 @@ import { formatMoney, formatQty } from '../domain/number'
 import { isBlank } from '../domain/clients'
 import { deadline } from '../domain/deadline'
 import { DEFAULT_HEIGHT } from '../domain/surface'
-import { ROOM_KINDS, type Photo, type Room, type RoomKind, type Site } from '../domain/types'
+import { ROOM_KINDS, type Room, type RoomKind, type Site } from '../domain/types'
 import { useT } from '../i18n'
 import { shrinkPhoto } from '../images'
 import { activeRecording, stopRecording } from '../recorder'
 import { applyRooms } from '../domain/roomDictation'
+import { Drawings } from './DrawingScreen'
+import { BeforeAfter, PhotoImage } from './BeforeAfter'
 import { RoomDictation } from './Dictation'
 import { CallButton, ClientFields, ClientPicker } from './Clients'
 import { build, buildOnce } from './build'
@@ -56,7 +58,7 @@ export function SiteList() {
       site,
       todayTeam: workers.filter((w) => shifts.some((x) => x.siteId === site.id && x.workerId === w.id)).map((w) => w.name).join(', '),
       team: workers.filter((w) => site.workerIds?.includes(w.id)).map((w) => w.name).join(', '),
-      photos: await db.photos.where('siteId').equals(site.id).count(),
+      photos: await db.photos.where('siteId').equals(site.id).filter((p) => !p.beforeId).count(),
       quotes: await db.quotes.where('siteId').equals(site.id).count(),
     })))
   }, [today])
@@ -125,19 +127,9 @@ export function SiteList() {
   )
 }
 
-function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    const u = URL.createObjectURL(photo.blob)
-    setUrl(u)
-    return () => URL.revokeObjectURL(u)
-  }, [photo.blob])
-  return url ? <img src={url} alt={alt} /> : null
-}
-
 function Photos({ siteId }: { siteId: string }) {
   const t = useT()
-  const photos = useLiveQuery(() => db.photos.where('siteId').equals(siteId).sortBy('createdAt'), [siteId])
+  const photos = useLiveQuery(() => db.photos.where('siteId').equals(siteId).filter((p) => !p.beforeId).sortBy('createdAt'), [siteId])
   const [openId, setOpenId] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -282,6 +274,8 @@ export function SiteScreen({ id }: { id: string }) {
         }))}>{t('addRoom')}</button>
       </Fold>
       <Photos siteId={id} />
+      <Drawings siteId={id} />
+      <BeforeAfter siteId={id} />
       <Recordings siteId={id} />
       <h2 className="step"><span>2</span>{t('stepQuote')}</h2>
       <Fold icon="quotes" title={t('quotes')} open={false} state={stateOf('quotes')}

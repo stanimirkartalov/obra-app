@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { registerSW } from 'virtual:pwa-register'
 import { db } from './db'
 import { LangContext, useT, type Key } from './i18n'
+import { DrawingScreen } from './ui/DrawingScreen'
 import { ClientList, ClientScreen, NewSite } from './ui/Clients'
 import { Icon, type IconName } from './ui/layout'
 import { autoState, startAutoBackup } from './autoBackup'
@@ -39,6 +40,7 @@ function Screen({ route, id, worker }: { route: string; id: string; worker: bool
   if (route === 'clients') return <ClientList />
   if (route === 'client') return <ClientScreen key={id} id={id} />
   if (route === 'quote') return <QuoteScreen key={id} id={id} />
+  if (route === 'drawing') return <DrawingScreen key={id} id={id} />
   if (route === 'protocol') return <ProtocolScreen key={id} id={id} />
   if (route === 'team') return <TeamScreen />
   if (route === 'week') return <WeekScreen />

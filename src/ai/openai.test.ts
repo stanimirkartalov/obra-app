@@ -109,3 +109,38 @@ it('не приема отказ, прекъснат или повреден о�
   reply(output({ message: ' ' }))
   await fails(ai.writeMessage(['x'], 'ca'), 'service')
 })
+
+it('картинка: праща само снимката и описанието, без да ги пази', async () => {
+  reply({ data: [{ b64_json: btoa('готово'.length.toString()) }] })
+  const image = await ai.editPhoto(new Blob(['x'], { type: 'image/jpeg' }), 'Бели плочки', { width: 1536, height: 1152 })
+  expect([image.type, await image.text()]).toEqual(['image/jpeg', '6'])
+  const [url, init] = sent()
+  const body = JSON.parse(init.body as string)
+  expect(url).toBe('https://api.openai.com/v1/images/edits')
+  expect(body).toMatchObject({ store: false, n: 1, size: '1536x1152', images: [{ image_url: 'data:image/jpeg;base64,eA==' }] })
+  expect(body.prompt.endsWith('Бели плочки')).toBe(true)
+})
+it('картинка: отказът и непотвърдената организация се различават', async () => {
+  const edit = () => ai.editPhoto(new Blob(['x']), 'x', { width: 1024, height: 1024 })
+  reply({ error: { code: 'moderation_blocked' } }, 400)
+  await fails(edit(), 'refused')
+  reply({ error: {} }, 403)
+  await fails(edit(), 'verify')
+  reply({ error: { code: 'billing_hard_limit_reached' } }, 400)
+  await fails(edit(), 'quota')
+  reply({ data: [] })
+  await fails(edit(), 'service')
+})
+
+it('чертеж: мерките са в сантиметри, а номерата се броят от 1', async () => {
+  const item = { n: 1, kind: 'sink', width: 60, height: null, depth: null, bottom: null, gap: null, above: null }
+  reply(output({ wall: 300, ceiling: null, items: [item, { ...item, n: null, kind: 'upper', width: null, above: 1 }] }))
+  const read = () => ai.readDrawing('мивката 60', [{ id: 'тайно', kind: 'sink', x: 0, y: 0, w: 450, h: 860, d: 600 }], 3000)
+  expect(await read()).toMatchObject({ wall: 300, items: [{ n: 0, above: null, width: 60 }, { n: null, above: 0 }] })
+  expect(JSON.parse(JSON.parse(sent()[1].body as string).input)).toEqual({
+    wall: 300, known: [{ n: 1, kind: 'sink', left: 0, bottom: 0, width: 45, height: 86, depth: 60 }], transcript: 'мивката 60' })
+  for (const bad of [{ ...item, kind: 'x' }, { ...item, width: '60' }, null]) {
+    reply(output({ wall: null, ceiling: null, items: [bad] }))
+    await fails(read(), 'service')
+  }
+})

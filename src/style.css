@@ -132,9 +132,9 @@ a.button { margin-top: 8px; text-decoration: none; }
 .totals .grand { font-size: 1.25rem; font-weight: 700; border-top: 2px solid var(--accent); margin-inline: 0 -16px; padding-top: 8px; }
 .totals dd.grand { margin: 0; }
 
-.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
-.photos button { padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; }
-.photos img { width: 100%; height: 100%; object-fit: cover; }
+:is(.photos, .photo-pick) { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
+:is(.photos, .photo-pick) button { padding: 0; aspect-ratio: 1; overflow: hidden; border: 0; }
+:is(.photos, .photo-pick) img { width: 100%; height: 100%; object-fit: cover; }
 .viewer { position: fixed; inset: 0; z-index: 3; background: #17212b; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
 .viewer img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
 .viewer .actions { margin: 12px 0 0; }
@@ -298,7 +298,7 @@ li.need-line { padding: 6px 0; }
 /* Всяка тема има свой цвят: иконата, рамката и заглавието на отворената част. */
 :is(.fold, .card) { --tone: var(--accent); }
 :is([data-tone='clients'], [data-tone='company']).card { --tone: #1f5f99; }
-:is([data-tone='rooms'], [data-tone='transfer']).card { --tone: #0f766e; }
+:is([data-tone='rooms'], [data-tone='transfer'], [data-tone='drawing']).card { --tone: #0f766e; }
 :is([data-tone='photos'], [data-tone='logo']).card { --tone: #7c3aed; }
 :is([data-tone='visit'], [data-tone='ai']).card { --tone: #be185d; }
 :is([data-tone='quotes'], [data-tone='sign']).card { --tone: #b4500b; }
@@ -419,3 +419,29 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .send > :is(a, button) { min-height: 48px; }
 .job-title .all { white-space: nowrap; }
 .send > a.button { margin: 0; }
+:is(.photos, .photo-pick) [aria-pressed='true'] { outline: 4px solid var(--orange); outline-offset: -4px; }
+.visual { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.compare { position: relative; overflow: hidden; border-radius: 10px; margin-bottom: 8px; }
+.compare img { display: block; width: 100%; }
+.compare img + img { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+.compare i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 4px #0008; pointer-events: none; }
+.compare span { position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 99px; background: #17212bcc; color: #fff; font-size: .85rem; font-weight: 650; }
+.compare span + span { left: auto; right: 8px; }
+.compare input { position: absolute; left: 0; bottom: 6px; width: 100%; height: 44px; margin: 0; accent-color: var(--orange); touch-action: pan-y; }
+.plan { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.plan.solid { touch-action: none; cursor: grab; }
+.plan.front g { cursor: grab; }
+.plan text { font-family: system-ui, sans-serif; pointer-events: none; }
+.plan-sizes { width: 100%; border-collapse: collapse; }
+.plan-sizes button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 10px 4px; }
+.plan-sizes button[aria-pressed='true'] { background: #fdf0e4; }
+.plan-sizes b { flex: none; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 99px; background: var(--accent); color: #fff; font-size: .85rem; }
+.plan-sizes span { flex: 1; min-width: 0; }
+.plan-sizes strong { white-space: nowrap; }
+.plan-edit { border: 2px solid var(--orange); }
+.plan-link { display: block; margin-bottom: 12px; text-decoration: none; }
+.plan.small { max-height: 220px; pointer-events: none; }
+.note.bad { background: #fdecea; border: 1px solid #d9827b; }
+.segmented.views label { min-width: 0; padding: 0 8px; justify-content: center; }
+.segmented.views input { position: absolute; opacity: 0; }
+.segmented.views label:has(:checked) { background: var(--accent); color: #fff; }
