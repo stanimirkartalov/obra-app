@@ -1,1 +1,10 @@
 declare const __BUILD__: string
+
+/** Още не е в стандартните типове. */
+interface FileSystemHandle {
+  queryPermission(options: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
+  requestPermission(options: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
+}
+interface Window {
+  showDirectoryPicker?(options: { id?: string; mode?: 'read' | 'readwrite'; startIn?: string }): Promise<FileSystemDirectoryHandle>
+}
