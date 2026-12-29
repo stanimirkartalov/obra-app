@@ -11,7 +11,7 @@ import { buildOnce } from './build'
 import { removeItem } from './remove'
 import { Fold, Folds, Hero, Icon, More } from './layout'
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
+export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
 
 /** Списък с търсене. Ползва се и за избор на клиент за обект. */
 export function ClientPicker({ onPick, except }: { onPick: (c: ClientRecord) => void; except?: string }) {

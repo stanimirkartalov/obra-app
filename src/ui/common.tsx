@@ -58,8 +58,8 @@ export function TeamTabs({ active }: { active: 'team' | 'week' }) {
   const t = useT()
   return (
     <div className="tabs">
-      <a href="#/week" aria-current={active === 'week' ? 'page' : undefined}>{t('schedule')}</a>
       <a href="#/team" aria-current={active === 'team' ? 'page' : undefined}>{t('workers')}</a>
+      <a href="#/week" aria-current={active === 'week' ? 'page' : undefined}>{t('schedule')}</a>
     </div>
   )
 }

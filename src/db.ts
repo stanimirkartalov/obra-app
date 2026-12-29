@@ -1,10 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { BackupData } from './domain/backup'
-import { mergeDay, requestRows, type DayLink, type RequestLink } from './domain/jobs'
+import { mergeDay, requestRows, type PlanLink, type RequestLink } from './domain/jobs'
 import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Job, type Material, type NeedRequest, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
+import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Job, type Material, type NeedRequest, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type DayPart, type Shift, type Site, type Worker } from './domain/types'
+import { byTime, fitDays, otherHalf, workerColors } from './domain/shifts'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -125,11 +126,58 @@ const shift = (date: string, workerId: string, siteId: string): Shift =>
   ({ id: `${date}_${workerId}_${siteId}`, date, workerId, siteId })
 
 /** Който е в графика за обекта, влиза и в екипа му. */
+const putFree = async (workerId: string, siteId: string, dates: string[], part?: DayPart, tasks?: string) => {
+  const taken = await db.shifts.where('workerId').equals(workerId).toArray()
+  const { add, busy } = fitDays(dates.filter((d) => !taken.some((s) => s.date === d && s.siteId === siteId)), part, taken)
+  await db.shifts.bulkAdd(add.map((slot) => ({ ...shift(slot.date, workerId, siteId), ...slot, ...(tasks && { tasks }) })))
+  return busy
+}
+
+/** Работникът не може да е на два места едновременно: връща заетите дни, които не са пипнати. */
 export const addShift = (date: string, workerId: string, siteId: string) =>
   db.transaction('rw', db.shifts, db.sites, async () => {
-    await db.shifts.put(shift(date, workerId, siteId))
-    await setAssigned(siteId, workerId, true)
+    const busy = await putFree(workerId, siteId, [date])
+    if (!busy.length) await setAssigned(siteId, workerId, true)
+    return busy
   })
+
+/** Същият работник на същия обект и в други дни, със същите задачи и част от деня. */
+export const addShiftDays = (from: Shift, dates: string[]) =>
+  db.transaction('rw', db.shifts, async () => {
+    const now = await db.shifts.get(from.id) ?? from
+    return putFree(from.workerId, from.siteId, dates, now.part, now.tasks)
+  })
+
+/** Записва и цветовете, за да останат същите при нов или изтрит работник. */
+export const saveWorker = (worker: Worker) =>
+  db.transaction('rw', db.workers, async () => {
+    await db.workers.put(worker)
+    const colors = workerColors(await db.workers.toArray())
+    await db.workers.toCollection().modify((w) => { w.color = colors.get(w.id) })
+  })
+
+/** Другият обект в същия ден отива в другата половина. */
+export const setPart = (at: Shift, part: DayPart | undefined) =>
+  db.transaction('rw', db.shifts, async () => {
+    const others = (await db.shifts.where('date').equals(at.date).toArray()).filter((s) => s.workerId === at.workerId && s.id !== at.id)
+    if (!part && others.length) return
+    await db.shifts.update(at.id, { part })
+    if (part && others.length === 1) await db.shifts.update(others[0].id, { part: otherHalf(part) })
+  })
+
+/** Оправя дни с точно два застъпващи се обекта: първият до обяд, вторият след обяд. */
+export const splitDays = (workerId: string, dates: string[]) =>
+  db.transaction('rw', db.shifts, async () => {
+    for (const date of dates) {
+      const two = (await db.shifts.where('date').equals(date).toArray()).filter((s) => s.workerId === workerId).sort(byTime)
+      if (two.length !== 2) continue
+      await db.shifts.update(two[0].id, { part: 'am' })
+      await db.shifts.update(two[1].id, { part: 'pm' })
+    }
+  })
+
+export const shareTasks = (ids: string[], tasks: string) =>
+  db.shifts.where('id').anyOf(ids).modify((s) => { s.tasks = tasks })
 
 /** Повтаря последния ден с график преди тази дата, без вече завършените обекти. */
 export const copyLastDay = (date: string) =>
@@ -138,7 +186,7 @@ export const copyLastDay = (date: string) =>
     if (!last) return
     const finished = new Set((await db.sites.filter((s) => !!s.done).toArray()).map((s) => s.id))
     const source = await db.shifts.where('date').equals(last.date).toArray()
-    await db.shifts.bulkPut(source.filter((s) => !finished.has(s.siteId)).map((s) => shift(date, s.workerId, s.siteId)))
+    await db.shifts.bulkPut(source.filter((s) => !finished.has(s.siteId)).map((s) => ({ ...shift(date, s.workerId, s.siteId), ...(s.part && { part: s.part }) })))
   })
 
 export const deleteWorker = (id: string) =>
@@ -179,12 +227,16 @@ export const emptySites = () =>
 export const setBought = (siteId: string, parts: { id: string; qty: number }[], bought: boolean) =>
   bought ? db.bought.bulkPut(parts.map((p) => ({ ...p, siteId }))) : db.bought.bulkDelete(parts.map((p) => p.id))
 
-/** Линкът описва целия ден на работника. Адресите на клиентите не стоят на телефона му повече от месец. */
-export const saveDay = (link: DayLink) =>
+/** Линкът описва всички дни от from до to. Адресите на клиентите не стоят на телефона на работника повече от месец. */
+export const savePlan = (link: PlanLink) =>
   db.transaction('rw', db.jobs, async () => {
-    const jobs = mergeDay(link, await db.jobs.where('date').equals(link.date).toArray(), newId)
-    if (jobs) {
-      await db.jobs.where('date').equals(link.date).delete()
+    const all = await db.jobs.where('date').between(link.from, link.to, true, true).toArray()
+    const dates = new Set([...all.map((j) => j.date), ...link.days.map((d) => d.date)])
+    for (const date of dates) {
+      const places = link.days.find((d) => d.date === date)?.places ?? []
+      const jobs = mergeDay({ ...link, date, places }, all.filter((j) => j.date === date), newId)
+      if (!jobs) continue
+      await db.jobs.where('date').equals(date).delete()
       await db.jobs.bulkAdd(jobs)
     }
     await db.jobs.where('date').below(addDays(todayIso(), -30)).delete()

@@ -1,4 +1,4 @@
-import type { Job, Need, NeedRequest } from './types'
+import type { DayPart, Job, Need, NeedRequest } from './types'
 
 /**
  * Линковете между майстора и работника. Данните са в самия линк, след „#“, затова не стигат до никой сървър,
@@ -11,7 +11,7 @@ export interface DayLink {
   date: string
   /** Кога е направен; по-стар линк не връща старите задачи. */
   at: number
-  places: { siteId: string; address: string; tasks: string[] }[]
+  places: { siteId: string; address: string; tasks: string[]; part?: DayPart }[]
 }
 
 export interface RequestLink { id: string; siteId: string; place: string; worker: string; items: Need[] }
@@ -55,17 +55,50 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length <=
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
 const isLines = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_LINES && v.every((x) => isText(x) && x !== '')
 
-export const dayCode = (d: DayLink) =>
-  encode(['d1', d.worker, d.phone, d.date, d.at, d.places.map((p) => [p.siteId, p.address, p.tasks])])
+/** Дните от from до to включително; ден без обект вътре значи, че работникът е свободен. */
+export interface PlanLink { worker: string; phone: string; at: number; from: string; to: string; days: { date: string; places: DayLink['places'] }[] }
 
-export function readDay(code: string): DayLink | null {
+/** Еднаквите адреси и задачи се пишат веднъж, за да не стане линкът дълъг при няколко дни. */
+export function planCode(p: PlanLink): string {
+  const places: [string, string][] = []
+  const tasks: string[][] = []
+  const index = <T>(list: T[], item: T) => {
+    const found = list.findIndex((x) => JSON.stringify(x) === JSON.stringify(item))
+    return found >= 0 ? found : list.push(item) - 1
+  }
+  const days = p.days.map((d) => [d.date, d.places.map((x) => [index(places, [x.siteId, x.address]), index(tasks, x.tasks), ...(x.part ? [x.part] : [])])])
+  return encode(['d2', p.worker, p.phone, p.at, p.from, p.to, places, tasks, days])
+}
+
+const isPlace = (p: unknown): p is [string, string] => Array.isArray(p) && isText(p[0]) && p[0] !== '' && isText(p[1])
+const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length > 0 && v.length <= max
+
+export function readPlan(code: string): PlanLink | null {
   const raw = decode(code)
   if (!Array.isArray(raw)) return null
-  const [kind, worker, phone, date, at, places] = raw as unknown[]
-  if (kind !== 'd1' || !isText(worker) || !isText(phone) || !isDay(date)
-    || !Number.isSafeInteger(at) || !Array.isArray(places) || !places.length || places.length > 20) return null
-  if (!places.every((p) => Array.isArray(p) && isText(p[0]) && p[0] && isText(p[1]) && isLines(p[2]))) return null
-  return { worker, phone, date, at: at as number, places: places.map(([siteId, address, tasks]) => ({ siteId, address, tasks })) }
+  // Линковете отпреди няколкото дни са само за един.
+  if (raw[0] === 'd1') {
+    const [, worker, phone, date, at, places] = raw as unknown[]
+    if (!isText(worker) || !isText(phone) || !isDay(date) || !Number.isSafeInteger(at) || !isList(places, 20)
+      || !places.every((p) => isPlace(p) && isLines((p as unknown[])[2]))) return null
+    return { worker, phone, at: at as number, from: date, to: date,
+      days: [{ date, places: (places as [string, string, string[]][]).map(([siteId, address, tasks]) => ({ siteId, address, tasks })) }] }
+  }
+  const [kind, worker, phone, at, from, to, places, tasks, days] = raw as unknown[]
+  if (kind !== 'd2' || !isText(worker) || !isText(phone) || !Number.isSafeInteger(at) || !isDay(from) || !isDay(to) || from > to
+    || !isList(places, 60) || !places.every(isPlace) || !isList(tasks, 100) || !tasks.every(isLines) || !isList(days, 31)) return null
+  const result: PlanLink['days'] = []
+  for (const day of days) {
+    if (!Array.isArray(day) || !isDay(day[0]) || day[0] < from || day[0] > to || !isList(day[1], 20)) return null
+    const at: DayLink['places'] = []
+    for (const pair of day[1]) {
+      const [p, k, part] = Array.isArray(pair) ? pair as [number, number, DayPart?] : [-1, -1]
+      if (!places[p] || !tasks[k] || !(part === undefined || part === 'am' || part === 'pm')) return null
+      at.push({ siteId: (places[p] as string[])[0], address: (places[p] as string[])[1], tasks: tasks[k] as string[], ...(part && { part }) })
+    }
+    result.push({ date: day[0], places: at })
+  }
+  return { worker, phone, at: at as number, from, to, days: result }
 }
 
 export const requestCode = (r: RequestLink) => encode(['r1', r.id, r.siteId, r.place, r.worker, r.items.map((i) => [i.text, Number(i.urgent), i.by])])
@@ -91,7 +124,7 @@ export function mergeDay(link: DayLink, stored: Job[], newId: () => string): Job
     return {
       id: `${link.date}_${p.siteId}`, siteId: p.siteId, date: link.date, at: link.at,
       worker: link.worker, phone: link.phone, address: p.address,
-      tasks: p.tasks.map((text) => ({ text, done: done.has(text) })),
+      tasks: p.tasks.map((text) => ({ text, done: done.has(text) })), ...(p.part && { part: p.part }),
       need: old?.need ?? [], needId: old?.needId ?? newId(), sent: old?.sent ?? false,
     }
   })
