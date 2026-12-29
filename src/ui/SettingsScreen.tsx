@@ -7,6 +7,7 @@ import { formatDate, todayIso } from '../domain/quote'
 import type { Company, Settings } from '../domain/types'
 import { useT, type Lang } from '../i18n'
 import { readLogo } from '../images'
+import { AutoBackup } from './AutoBackup'
 import { Diagnostics } from './Health'
 import { AiErrorNote } from './Visit'
 import { FileActions, FileButton, Loading, Text, useRecord } from './common'
@@ -172,6 +173,8 @@ function Backup() {
     <section>
       <h2>{t('backup')}</h2>
       <p>{t('backupHelp')}</p>
+      <AutoBackup />
+      <h3>{t('manualBackup')}</h3>
       <p className="muted">{t('lastBackup')}: {last ? formatDate(todayIso(new Date(last))) : t('never')}</p>
       {file && <FileActions file={file} label={t('saveBackup')} onDone={() => {
         void db.settings.update('main', { lastBackupAt: new Date().toISOString() })

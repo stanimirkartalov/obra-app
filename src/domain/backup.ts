@@ -32,14 +32,19 @@ async function toBase64(blob: Blob): Promise<string> {
 const fromBase64 = (data: string, type: string) =>
   new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type })
 
-export async function createBackup(data: BackupData): Promise<Blob> {
+/** Копието на части, за да не се държи един огромен текст в паметта заради снимките. */
+export async function* backupParts(data: BackupData): AsyncGenerator<string> {
   const { photos, ...rest } = data
   const head = JSON.stringify({ format: FORMAT, version: VERSION, ...rest })
-  // Снимките се добавят на части, за да не се държи един огромен текст в паметта.
-  const parts: BlobPart[] = [head.slice(0, -1), ',"photos":[']
+  yield `${head.slice(0, -1)},"photos":[`
   for (const [i, { blob, ...meta }] of photos.entries())
-    parts.push((i ? ',' : '') + JSON.stringify({ ...meta, type: blob.type, data: await toBase64(blob) }))
-  parts.push(']}')
+    yield (i ? ',' : '') + JSON.stringify({ ...meta, type: blob.type, data: await toBase64(blob) })
+  yield ']}'
+}
+
+export async function createBackup(data: BackupData): Promise<Blob> {
+  const parts: string[] = []
+  for await (const part of backupParts(data)) parts.push(part)
   return new Blob(parts, { type: 'application/json' })
 }
 

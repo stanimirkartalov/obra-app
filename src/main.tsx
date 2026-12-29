@@ -6,6 +6,8 @@ import { db } from './db'
 import { LangContext, useT, type Key } from './i18n'
 import { ClientList, ClientScreen, NewSite } from './ui/Clients'
 import { Icon, type IconName } from './ui/layout'
+import { autoState, startAutoBackup } from './autoBackup'
+import { AutoBackupNote } from './ui/AutoBackup'
 import { startHealth } from './health'
 import { StuckNote } from './ui/Health'
 import { lastDeleted, revision, UNDO_MS } from './ui/remove'
@@ -70,11 +72,13 @@ function Shell() {
   const [, route = '', id = ''] = hash.split('/')
   const [failed, setFailed] = useState(false)
   const [applyUpdate, setApplyUpdate] = useState<null | (() => void)>(null)
+  const auto = useStore(autoState)
   const backupDue = useLiveQuery(async () => {
     const [oldest, settings] = [await db.sites.orderBy('createdAt').first(), await db.settings.get('main')]
     if (!oldest) return false
-    return Date.now() - Date.parse(settings?.lastBackupAt || oldest.createdAt) > BACKUP_EVERY_MS
-  }, [hash])
+    const last = Math.max(auto.last, Date.parse(settings?.lastBackupAt || oldest.createdAt))
+    return auto.mode === 'off' && Date.now() - last > BACKUP_EVERY_MS
+  }, [hash, auto])
 
   useEffect(() => { scrollTo(0, 0) }, [hash])
   useEffect(() => {
@@ -110,6 +114,7 @@ function Shell() {
         <StuckNote />
         {applyUpdate && <p className="note">{t('update')} <button onClick={applyUpdate}>{t('reload')}</button></p>}
         {failed && <p className="note warn" role="alert">{t('error')} <button onClick={() => setFailed(false)}>{t('close')}</button></p>}
+        <AutoBackupNote />
         {backupDue && route !== 'settings' && <p className="note warn"><a href="#/settings">{t('backupDue')}</a></p>}
         <div className="screen" key={`${hash} ${version}`}><Screen route={route} id={id} /></div>
       </main>
@@ -126,4 +131,5 @@ function App() {
 }
 
 startHealth()
+startAutoBackup()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
