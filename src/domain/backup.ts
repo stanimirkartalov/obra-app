@@ -1,4 +1,4 @@
-import { MODULES, type Drawing } from './drawing'
+import { MAX_LEAVES, MODULES, TOPS, type Drawing } from './drawing'
 import { linkClients } from './clients'
 import {
   MATERIAL_UNITS, MESSAGE_LANGS, PAYMENT_KINDS, ROOM_KINDS, SIZE_UNITS, SURFACES, UNITS, VAT_RATES,
@@ -121,7 +121,7 @@ const backup = obj({
   requests: list(obj({ id, siteId: id, worker: str, text: str, urgent: oneOf([true, false]), by: date, createdAt: str, bought: oneOf([true, false]) })),
   drawings: list(obj({
     id, siteId: id, createdAt: str, name: str, wall: intOrNull, ceiling: int,
-    items: list(obj({ id, kind: oneOf(MODULES), x: int, y: int, w: int, h: int, d: int, guess: optional(oneOf([true, false])) })),
+    items: list(obj({ id, kind: oneOf(MODULES), x: int, y: int, w: int, h: int, d: int, guess: optional(oneOf([true, false])), top: optional(oneOf(TOPS)), doors: optional(oneOf(['horizontal'])), leaves: optional((v) => int(v) && (v as number) >= 1 && (v as number) <= MAX_LEAVES) })),
   })),
   settings: list(settings),
   photos: list(obj({

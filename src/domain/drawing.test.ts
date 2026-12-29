@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { alignUpper, applyDictation, check, countertops, move, place, resize, step, type DictatedModule, type Drawing } from './drawing'
+import { alignUpper, applyDictation, check, countertops, doorGrid, moduleName, move, place, resize, step, type DictatedModule, type Drawing } from './drawing'
 
 let n = 0
 const newId = () => `m${n++}`
 const empty: Drawing = { id: 'd', siteId: 's', createdAt: '', name: '', wall: null, ceiling: 2500, items: [] }
 const say = (kind: DictatedModule['kind'], width: number | null, o: Partial<DictatedModule> = {}): DictatedModule =>
-  ({ n: null, kind, width, height: null, depth: null, bottom: null, gap: null, above: null, ...o })
+  ({ n: null, kind, width, height: null, depth: null, bottom: null, gap: null, above: null, top: null, doors: null, leaves: null, ...o })
 const xs = (items: Drawing['items']) => items.map((m) => `${m.kind} ${m.x}-${m.x + m.w}`)
 
 // „Долни 60, 45 за съдомиялна, 60 с мивка и 60 за пералня, горните да съответстват.“
@@ -30,6 +30,32 @@ describe('чертеж', () => {
     expect(d.items.map((m) => m.id).sort()).toEqual(kitchen.items.map((m) => m.id).sort())
     expect(xs(d.items)).toEqual(['base 0-600', 'dishwasher 600-1200', 'sink 1200-1800', 'washer 1800-2400', 'upper 0-600', 'upper 600-1200', 'upper 1200-1800'])
     expect(d.wall).toBe(3000)
+  })
+  it('котлони върху шкафа с чекмеджета не добавят нов мебел', () => {
+    const d = applyDictation(empty, { wall: null, ceiling: null, items: [say('base', 60, { top: 'sink' }), say('drawers', 80), say('base', 60)] }, newId)
+    expect(d.items.map((m) => m.kind)).toEqual(['sink', 'drawers', 'base'])
+    const same = (top: DictatedModule['top'], kind: DictatedModule['kind'] = 'drawers') =>
+      ({ wall: null, ceiling: null, items: [say('base', null, { n: 0 }), say(kind, null, { n: 1, top }), say('base', null, { n: 2 })] })
+    const hob = applyDictation(d, same('hob'), newId)
+    expect(hob.items.map((m) => [m.id, m.x, m.w])).toEqual(d.items.map((m) => [m.id, m.x, m.w]))
+    expect(hob.items.map((m) => moduleName(m, 'bg'))).toEqual(['Шкаф с мивка', 'Шкаф с чекмеджета + котлони', 'Долен шкаф'])
+    // Фурна под същите котлони, после без котлони.
+    const oven = applyDictation(hob, same(null, 'oven'), newId)
+    expect(oven.items[1]).toMatchObject({ kind: 'oven', top: 'hob', w: 800 })
+    expect(applyDictation(oven, same('none', 'oven'), newId).items[1].top).toBeUndefined()
+  })
+  it('горен шкаф 160 с хоризонтални вратички', () => {
+    const d = applyDictation(empty, { wall: null, ceiling: null, items: [say('upper', 160)] }, newId)
+    const grid = (x: Drawing) => doorGrid(x.items[0], x.items[0].w, x.items[0].h)
+    const again = (o: Partial<DictatedModule>, from = d) => applyDictation(from, { wall: null, ceiling: null, items: [say('upper', null, { n: 0, ...o })] }, newId)
+    expect(grid(d)).toEqual({ columns: 3, rows: 1 })
+    const flat = again({ doors: 'horizontal' })
+    expect([flat.items.length, flat.items[0].id, flat.items[0].w]).toEqual([1, d.items[0].id, 1600])
+    expect(grid(flat)).toEqual({ columns: 2, rows: 2 })
+    expect(grid(again({ doors: 'horizontal', leaves: 2 }))).toEqual({ columns: 1, rows: 2 })
+    expect(grid(again({ leaves: 4 }, flat))).toEqual({ columns: 2, rows: 2 })
+    expect(grid(again({}, flat))).toEqual({ columns: 2, rows: 2 })
+    expect(grid(again({ doors: 'vertical', leaves: 2 }, flat))).toEqual({ columns: 2, rows: 1 })
   })
   it('местене: прескоченият съсед заема мястото, без застъпване', () => {
     const [a, b] = kitchen.items

@@ -1,4 +1,4 @@
-import { check, cm, countertops, onFloor, span, type Drawing, type Module, type Top } from './drawing'
+import { check, cm, countertops, doorGrid, onFloor, span, topOf, type Drawing, type Module, type Top } from './drawing'
 
 /** Фигурите на чертежа са данни, за да са едни и същи на екрана и в PDF. Координатите са в милиметри, y сочи надолу. */
 type P = [number, number]
@@ -25,21 +25,27 @@ function face(m: Module): { p: P[]; open?: boolean; fill?: string; thick?: boole
   const plinth = onFloor(m) && !['washer', 'fridge', 'shelves', 'other'].includes(kind) ? 100 : 0
   const g = 12
   const doors = (from: number, to: number, handleTop: boolean) => {
-    const n = w > 600 ? Math.ceil(w / 600) : 1
-    const dw = w / n
-    return Array.from({ length: n }, (_, i) => {
-      const x = i * dw
-      const hx = n > 1 && i % 2 === 0 ? x + dw - 60 : n > 1 ? x + 60 : x + dw - 60
+    const { columns, rows } = doorGrid(m, w, to - from)
+    const [dw, dh] = [w / columns, (to - from) / rows]
+    return Array.from({ length: columns * rows }, (_, i) => {
+      const [x, y] = [(i % columns) * dw, from + Math.floor(i / columns) * dh]
+      const panel = { p: rect(x + g, y + g, dw - 2 * g, dh - 2 * g), fill: FRONT }
+      if (m.doors === 'horizontal') {
+        const [middle, half, hy] = [x + dw / 2, Math.min(110, dw / 4), handleTop ? y + dh - 50 : y + 50]
+        return [panel, { p: [[middle - half, hy], [middle + half, hy]] as P[], open: true, thick: true }]
+      }
+      const hx = columns > 1 && i % 2 ? x + 60 : x + dw - 60
       const hy = handleTop ? to - 60 : from + 60
-      return [{ p: rect(x + g, from + g, dw - 2 * g, to - from - 2 * g), fill: FRONT }, { p: [[hx, hy], [hx, handleTop ? hy - 130 : hy + 130]] as P[], open: true, thick: true }]
+      return [panel, { p: [[hx, hy], [hx, handleTop ? hy - 130 : hy + 130]] as P[], open: true, thick: true }]
     }).flat()
   }
   const bar = (y: number) => ({ p: [[w / 2 - Math.min(110, w / 4), y], [w / 2 + Math.min(110, w / 4), y]] as P[], open: true, thick: true })
   const base = plinth ? [{ p: rect(0, 0, w, plinth), fill: '#cfc8bb' }] : []
   switch (kind) {
     case 'drawers': {
-      const step = (h - plinth) / 3
-      return [...base, ...[0, 1, 2].flatMap((i) => [{ p: rect(g, plinth + i * step + g, w - 2 * g, step - 2 * g), fill: FRONT }, bar(plinth + (i + 1) * step - 60)])]
+      const n = m.leaves ?? 3
+      const step = (h - plinth) / n
+      return [...base, ...Array.from({ length: n }, (_, i) => i).flatMap((i) => [{ p: rect(g, plinth + i * step + g, w - 2 * g, step - 2 * g), fill: FRONT }, bar(plinth + (i + 1) * step - 60)])]
     }
     case 'oven': return [...base, { p: rect(g, plinth + g, w - 2 * g, h - plinth - 2 * g), fill: STEEL }, { p: rect(w * 0.12, plinth + 110, w * 0.76, (h - plinth) * 0.5), fill: DARK }, bar(h - 190), { p: ring(w * 0.3, h - 80, 24), fill: DARK }, { p: ring(w * 0.7, h - 80, 24), fill: DARK }]
     case 'dishwasher': return [...base, { p: rect(g, plinth + g, w - 2 * g, h - plinth - 2 * g), fill: STEEL }, { p: [[g, h - 130], [w - g, h - 130]], open: true }, bar(h - 180), { p: ring(w - 80, h - 70, 16), fill: DARK }]
@@ -51,8 +57,8 @@ function face(m: Module): { p: P[]; open?: boolean; fill?: string; thick?: boole
       return [{ p: rect(25, 25, w - 50, h - 50), fill: '#efe6d8' }, ...Array.from({ length: n - 1 }, (_, i) => ({ p: rect(25, ((i + 1) * h) / n - 11, w - 50, 22), fill: WOOD }))]
     }
     case 'other': return [{ p: rect(g, g, w - 2 * g, h - 2 * g), fill: FRONT }, { p: [[g, g], [w - g, h - g]], open: true }, { p: [[w - g, g], [g, h - g]], open: true }]
-    case 'tall': return [...base, ...doors(plinth, h * 0.42, true), ...doors(h * 0.42, h, false)]
-    case 'wardrobe': return [...base, ...doors(plinth, h, true).map((s) => ('thick' in s && s.thick ? { ...s, p: s.p.map(([x], i) => [x, h * 0.45 + i * 260] as P) } : s))]
+    case 'tall': return m.doors || m.leaves ? [...base, ...doors(plinth, h, true)] : [...base, ...doors(plinth, h * 0.42, true), ...doors(h * 0.42, h, false)]
+    case 'wardrobe': return [...base, ...doors(plinth, h, true).map((s) => ('thick' in s && s.thick && !m.doors ? { ...s, p: s.p.map(([x], i) => [x, h * 0.45 + i * 260] as P) } : s))]
     case 'upper': return doors(0, h, false)
     default: return [...base, ...doors(plinth, h, true)]
   }
@@ -103,7 +109,7 @@ export function frontView(d: Drawing, selected = ''): Picture {
     back: [
       { p: rect(0, 0, W, H), fill: '#fbfcfd', stroke: LINE, w: 8 },
       ...(d.wall !== null && W > d.wall ? [{ p: rect(d.wall, 0, W - d.wall, H), fill: '#fdecea' }, line([[d.wall, 0], [d.wall, H]], BAD, 14)] : []),
-      ...tops.flatMap((t) => t.items.filter((m) => m.kind === 'sink').map((m) => line([[m.x + m.w / 2, Y(t.y + t.h)], [m.x + m.w / 2, Y(t.y + t.h + 260)], [m.x + m.w / 2 + 110, Y(t.y + t.h + 260)], [m.x + m.w / 2 + 110, Y(t.y + t.h + 200)]], DARK, 18))),
+      ...tops.flatMap((t) => t.items.filter((m) => topOf(m) === 'sink').map((m) => line([[m.x + m.w / 2, Y(t.y + t.h)], [m.x + m.w / 2, Y(t.y + t.h + 260)], [m.x + m.w / 2 + 110, Y(t.y + t.h + 260)], [m.x + m.w / 2 + 110, Y(t.y + t.h + 200)]], DARK, 18))),
     ],
     items: numbers.map((m, i) => ({
       id: m.id,
@@ -116,7 +122,7 @@ export function frontView(d: Drawing, selected = ''): Picture {
     })),
     front: [
       ...tops.map((t): Shape => ({ p: rect(t.x, Y(t.y + t.h), t.w, t.h), fill: DARK })),
-      ...tops.flatMap((t) => t.items.filter((m) => m.kind === 'hob').map((m): Shape => ({ p: rect(m.x + m.w * 0.05, Y(t.y + t.h + 14), m.w * 0.9, 14), fill: '#000' }))),
+      ...tops.flatMap((t) => t.items.filter((m) => topOf(m) === 'hob').map((m): Shape => ({ p: rect(m.x + m.w * 0.05, Y(t.y + t.h + 14), m.w * 0.9, 14), fill: '#000' }))),
       ...chain(widths(floor, W), H + s * 1.9, s),
       ...chain([{ from: 0, to: W }], H + s * 3.7, s),
       ...chain(widths(high, W), -s * 0.8, s),
@@ -141,8 +147,8 @@ export function topView(d: Drawing, selected = ''): Picture {
       id: m.id,
       shapes: [
         { p: rect(m.x, 0, m.w, m.d), fill: onFloor(m) ? '#efe8da' : '#e67e2222', stroke: m.id === selected ? '#e67e22' : INK, w: m.id === selected ? 22 : 8, dash: onFloor(m) ? undefined : '50 30' },
-        ...(m.kind === 'sink' ? [{ p: rect(m.x + m.w * 0.15, m.d * 0.22, m.w * 0.7, m.d * 0.42), fill: '#fff', stroke: LINE, w: 6 }] : []),
-        ...(m.kind === 'hob' ? [[0.3, 0.3], [0.7, 0.3], [0.3, 0.62], [0.7, 0.62]].map(([a, b]): Shape => ({ p: ring(m.x + m.w * a, m.d * b, Math.min(m.w, m.d) * 0.12), stroke: LINE, w: 6 })) : []),
+        ...(topOf(m) === 'sink' ? [{ p: rect(m.x + m.w * 0.15, m.d * 0.22, m.w * 0.7, m.d * 0.42), fill: '#fff', stroke: LINE, w: 6 }] : []),
+        ...(topOf(m) === 'hob' ? [[0.3, 0.3], [0.7, 0.3], [0.3, 0.62], [0.7, 0.62]].map(([a, b]): Shape => ({ p: ring(m.x + m.w * a, m.d * b, Math.min(m.w, m.d) * 0.12), stroke: LINE, w: 6 })) : []),
         ...text(m, i),
       ],
     })),
@@ -168,8 +174,8 @@ export function solidView(d: Drawing, turn: number, tilt: number): Picture {
   }
   /** Накъде е окото: елементът от тази страна закрива другия. */
   const eye = { x: -sa * cb, y: sb }
-  type Box = { x: number; y: number; w: number; h: number; d: number; module?: Module; top?: Top }
-  const boxes: Box[] = [...d.items.map((m) => ({ ...m, module: m })), ...countertops(d.items).map((t) => ({ ...t, top: t }))]
+  type Box = { x: number; y: number; w: number; h: number; d: number; module?: Module; slab?: Top }
+  const boxes: Box[] = [...d.items.map((m) => ({ ...m, module: m })), ...countertops(d.items).map((t) => ({ ...t, slab: t }))]
   const covers = (a: Box, b: Box) =>
     !(a.x + a.w <= b.x && eye.x >= 0) && !(b.x + b.w <= a.x && eye.x <= 0) && !(a.y + a.h <= b.y && eye.y >= 0) && !(b.y + b.h <= a.y && eye.y <= 0)
   const order: Box[] = []
@@ -180,20 +186,20 @@ export function solidView(d: Drawing, turn: number, tilt: number): Picture {
   const quad = (pts: [number, number, number][], fill: string, stroke = '#7a746a'): Shape => ({ p: pts.map((q) => at(...q)), fill, stroke, w: 5 })
   const draw = (b: Box): Shape[] => {
     const [x, y, X, Y, D] = [b.x, b.y, b.x + b.w, b.y + b.h, b.d]
-    const color = b.top ? '#4a545e' : b.module && ['washer', 'fridge', 'oven', 'dishwasher', 'hood'].includes(b.module.kind) ? '#d5dadf' : '#eee5d3'
+    const color = b.slab ? '#4a545e' : b.module && ['washer', 'fridge', 'oven', 'dishwasher', 'hood'].includes(b.module.kind) ? '#d5dadf' : '#eee5d3'
     const side = eye.x > 0 ? X : x
     return [
       quad([[side, y, 0], [side, y, D], [side, Y, D], [side, Y, 0]], shade(color, 0.8)),
-      ...(eye.y > 0 ? [quad([[x, Y, 0], [X, Y, 0], [X, Y, D], [x, Y, D]], shade(color, b.top ? 1.35 : 0.95))] : []),
+      ...(eye.y > 0 ? [quad([[x, Y, 0], [X, Y, 0], [X, Y, D], [x, Y, D]], shade(color, b.slab ? 1.35 : 0.95))] : []),
       quad([[x, y, D], [X, y, D], [X, Y, D], [x, Y, D]], color),
       ...(b.module ? face(b.module).map((f): Shape => ({ p: f.p.map(([u, v]) => at(x + u, y + v, D)), open: f.open, fill: f.fill, stroke: f.thick ? DARK : '#8b857a', w: f.thick ? 16 : 5 })) : []),
-      ...(b.top?.items ?? []).flatMap((m): Shape[] => {
+      ...(b.slab?.items ?? []).flatMap((m): Shape[] => {
         const flat = (p: P[]): P[] => p.map(([u, v]) => at(m.x + u, Y + 2, v))
-        if (m.kind === 'sink') return [
+        if (topOf(m) === 'sink') return [
           { p: flat(rect(m.w * 0.15, D * 0.3, m.w * 0.7, D * 0.45)), fill: '#aeb8c0', stroke: DARK, w: 5 },
           { p: [at(m.x + m.w / 2, Y, D * 0.16), at(m.x + m.w / 2, Y + 270, D * 0.16), at(m.x + m.w / 2, Y + 270, D * 0.42), at(m.x + m.w / 2, Y + 215, D * 0.42)], open: true, stroke: '#1f272e', w: 22 },
         ]
-        if (m.kind === 'hob') return [
+        if (topOf(m) === 'hob') return [
           { p: flat(rect(m.w * 0.05, D * 0.15, m.w * 0.9, D * 0.7)), fill: '#111', stroke: '#000', w: 5 },
           ...[[0.3, 0.34], [0.7, 0.34], [0.3, 0.66], [0.7, 0.66]].map(([a, c]): Shape => ({ p: flat(ring(m.w * a, D * c, D * 0.11)), stroke: '#8b949c', w: 7 })),
         ]

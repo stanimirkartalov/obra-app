@@ -281,18 +281,18 @@ export function TextDictation({ label, onText }: { label: string; onText: (said:
 }
 
 /** Казаното веднага става чертеж; преглежда се на самия чертеж и се връща с „Върни“. */
-export function DrawingDictation({ drawing, onDraw }: { drawing: Drawing; onDraw: (next: Drawing, said: string) => void }) {
+export function DrawingDictation({ drawing, onDraw }: { drawing: Drawing; onDraw: (next: Drawing, said: string, missed: string) => void }) {
   const t = useT()
   const now = useRef(drawing)
   now.current = drawing
-  return <Dictation<{ said: string; next: Drawing }> direct about="drawing" label={t(drawing.items.length ? 'drawingFix' : 'drawingDictate')}
+  return <Dictation<{ said: string; missed: string; next: Drawing }> direct about="drawing" label={t(drawing.items.length ? 'drawingFix' : 'drawingDictate')}
     hint={t('drawingHint')} example={t(drawing.items.length ? 'drawingFixExample' : 'drawingExample')} nothing="" addLabel=""
     read={async (said, ai) => {
       // Моделът вижда елементите отляво надясно, както са номерирани на чертежа.
       const base = { ...now.current, items: [...now.current.items].sort((a, b) => Number(!onFloor(a)) - Number(!onFloor(b)) || a.x - b.x || a.y - b.y) }
       const read = await ai.readDrawing(said, base.items, base.wall)
       if (!read.items.length && !base.items.length && read.wall === null) throw new AiError('empty')
-      return [{ said, next: applyDictation(base, read, newId) }]
+      return [{ said, missed: read.missed ?? '', next: applyDictation(base, read, newId) }]
     }}
-    show={() => null} onAdd={([r]) => onDraw(r.next, r.said)} />
+    show={() => null} onAdd={([r]) => onDraw(r.next, r.said, r.missed)} />
 }

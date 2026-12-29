@@ -1,4 +1,4 @@
-import { check, cm, KIND_NAMES, type Drawing } from './domain/drawing'
+import { check, cm, moduleName, type Drawing } from './domain/drawing'
 import { frontView, numbered, solidView, svgText, topView } from './domain/drawingArt'
 import { formatDate, todayIso } from './domain/quote'
 import type { Company, MessageLang } from './domain/types'
@@ -27,7 +27,7 @@ export function drawingDocument(d: Drawing, lang: MessageLang, company: Company 
         margin: [0, 16, 0, 8], layout: 'lightHorizontalLines',
         table: { headerRows: 1, widths: ['auto', '*', 'auto', 'auto', 'auto', 'auto'], body: [
           tx.table.map((text) => ({ text, bold: true })),
-          ...numbered(d.items).map((m, i) => [String(i + 1), KIND_NAMES[lang][m.kind], cm(m.w), cm(m.h), cm(m.d), cm(m.y)]),
+          ...numbered(d.items).map((m, i) => [String(i + 1), moduleName(m, lang), cm(m.w), cm(m.h), cm(m.d), cm(m.y)]),
         ] },
       },
       ...(d.wall !== null ? [`${tx.wall}: ${cm(d.wall)} cm${left !== null && left > 0 ? ` · ${tx.free}: ${cm(left)} cm` : ''}`] : []),
