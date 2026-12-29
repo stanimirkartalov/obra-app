@@ -382,3 +382,8 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .who { width: 21px; height: 19px; border-radius: 5px; background: var(--person); color: #fff; font-size: .64rem; line-height: 19px; text-align: center; }
 .days [aria-pressed='true'] .who { box-shadow: 0 0 0 1px #fff; }
 .legend span { padding: 1px 9px; border-radius: 99px; background: var(--person); color: #fff; font-size: .85rem; font-weight: 650; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+.swatches legend { margin-bottom: 6px; font-size: .88rem; color: var(--muted); }
+.swatches button { min-width: 0; padding: 0; border: 0; background: var(--person); color: #fff; font-weight: 650; }
+.swatches [aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); font-size: 1.3rem; }
+.swatches small { grid-column: 1 / -1; }

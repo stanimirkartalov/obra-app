@@ -60,7 +60,7 @@ export interface Worker {
   name: string
   trade: string
   phone: string
-  /** Номер на цвета в календара; дава се веднъж и не се сменя. */
+  /** Номер на цвета в календара; дава се веднъж, после го сменя само майсторът. */
   color?: number
 }
 
