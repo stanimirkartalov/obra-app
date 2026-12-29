@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { addShift, addShiftDays, db, setPart, splitDays } from '../db'
+import { addShift, addShiftDays, db, setPart, solveDays } from '../db'
 import { addDays, formatDate, shiftMonth, weekOf } from '../domain/quote'
 import { byTime, clashes } from '../domain/shifts'
 import type { DayPart, Shift, Site } from '../domain/types'
@@ -26,7 +26,21 @@ export function WorkerPlan({ workerId, name, day, sites, siteName, tone }: {
   const active = tabs.includes(picked) ? picked : tabs[0]
   const free = sites.filter((s) => !s.done && !tabs.includes(s.id))
     .sort((a, b) => Number(!!b.workerIds?.includes(workerId)) - Number(!!a.workerIds?.includes(workerId)))
-  const bad = clashes(upcoming)
+  // Дните с едни и същи застъпени обекти се оправят наведнъж.
+  const groups: { key: string; dates: string[]; there: Shift[] }[] = []
+  for (const date of clashes(upcoming)) {
+    const there = upcoming.filter((s) => s.date === date)
+    const key = there.map((s) => s.siteId).sort().join()
+    const same = groups.find((g) => g.key === key)
+    if (same) same.dates.push(date)
+    else groups.push({ key, dates: [date], there })
+  }
+  const keep = async (dates: string[], siteId: string) => {
+    const lost = upcoming.filter((s) => dates.includes(s.date) && s.siteId !== siteId && s.tasks?.trim())
+    if (lost.length && !confirm(`${t('confirmKeep')}\n\n${lost.map((s) => `${short(s.date)}, ${siteName(s.siteId)}: ${s.tasks!.trim()}`).join('\n')}`)) return
+    await solveDays(workerId, dates, siteId)
+    setPicked(siteId)
+  }
   const add = async (siteId: string) => {
     if (await place(day, siteId, () => addShift(day, workerId, siteId))) setPicked(siteId)
   }
@@ -43,13 +57,14 @@ export function WorkerPlan({ workerId, name, day, sites, siteName, tone }: {
   }
   return (
     <>
-      {bad.length > 0 && (
-        <div className="clash" role="alert">
-          <strong>{t('clash')}</strong>
-          {bad.map((d) => <p key={d}>{short(d)}: {upcoming.filter((s) => s.date === d).map((s) => `${siteName(s.siteId)} (${t(s.part ?? 'wholeDay')})`).join(' + ')}</p>)}
-          {bad.some((d) => upcoming.filter((s) => s.date === d).length === 2) && <button onClick={() => void splitDays(workerId, bad)}>{t('splitAll')}</button>}
+      {groups.map(({ dates, there }) => (
+        <div className="clash" role="alert" key={dates[0]}>
+          <strong>{dates.map(short).join(', ')}: {t('clash')}</strong>
+          <p>{t('clashAsk')}</p>
+          {there.map((s) => <button key={s.id} onClick={() => void keep(dates, s.siteId)}>{siteName(s.siteId)}</button>)}
+          {there.length === 2 && <button onClick={() => void solveDays(workerId, dates)}>{t('splitAll')}</button>}
         </div>
-      )}
+      ))}
       {tabs.length > 0 && (
         <div className="site-tabs" role="tablist" aria-label={`${t('sites')}: ${name}`}>
           {tabs.map((id) => {
