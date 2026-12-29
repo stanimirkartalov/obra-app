@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { copyLastDay, db } from '../db'
 import { addDays, formatDate, monthGrid, shiftMonth } from '../domain/quote'
 import { planCode, toLines } from '../domain/jobs'
-import { whatsappUrl } from '../domain/whatsapp'
 import { byTime, clashes, workerColors } from '../domain/shifts'
 import type { Shift, Site, Worker } from '../domain/types'
 import { LangContext, useT } from '../i18n'
@@ -11,6 +10,7 @@ import { initials } from './Clients'
 import { Fold, Folds } from './layout'
 import { Calendar } from './Calendar'
 import { linkTo } from './Jobs'
+import { Send } from './Send'
 import { WorkerPlan } from './WorkerPlan'
 import { TeamTabs, useToday } from './common'
 
@@ -112,9 +112,10 @@ export function WeekScreen() {
                       summary={mine.length ? <>{clashes(mine).length > 0 && <strong className="urgent">{t('clash')}</strong>}{mine.map((s) => <strong className="trade" key={s.id}>{s.part && `${t(s.part)}: `}{nameById(s.siteId)}</strong>)}</> : t('freeWorker')}>
                       <WorkerPlan workerId={w.id} name={w.name} day={day} sites={sites} siteName={nameById} tone={tone} />
                       {planned(w).length > 0 && (
-                        <p><a className="button primary" href={whatsappUrl(w.phone, planText(w))} target="_blank" rel="noopener noreferrer"
-                          aria-label={`${t('jobSend')}: ${w.name}`}>{t('jobSend')}</a>
-                          <small className="muted link-days">{t('linkDays')} {planned(w).map((d) => formatDate(d).slice(0, 5)).join(', ')}</small></p>
+                        <>
+                          <Send text={planText(w)} phone={w.phone} label={`${t('jobSend')}: ${w.name}`} />
+                          <small className="muted link-days">{t('linkDays')} {planned(w).map((d) => formatDate(d).slice(0, 5)).join(', ')}</small>
+                        </>
                       )}
                     </Fold>
                   </div>
