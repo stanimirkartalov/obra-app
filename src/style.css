@@ -445,3 +445,8 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .segmented.views label { min-width: 0; padding: 0 8px; justify-content: center; }
 .segmented.views input { position: absolute; opacity: 0; }
 .segmented.views label:has(:checked) { background: var(--accent); color: #fff; }
+.segmented.walls { margin-top: -6px; }
+.segmented.walls label { min-height: 40px; border-radius: 99px; font-size: .92rem; }
+.plan-sizes h3 { margin: 14px 0 2px; }
+.plan-sizes h3:first-child { margin-top: 0; }
+button.wide + h2 { margin-top: 18px; }

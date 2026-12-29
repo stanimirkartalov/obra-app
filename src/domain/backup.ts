@@ -120,8 +120,8 @@ const backup = obj({
   })),
   requests: list(obj({ id, siteId: id, worker: str, text: str, urgent: oneOf([true, false]), by: date, createdAt: str, bought: oneOf([true, false]) })),
   drawings: list(obj({
-    id, siteId: id, createdAt: str, name: str, wall: intOrNull, ceiling: int,
-    items: list(obj({ id, kind: oneOf(MODULES), x: int, y: int, w: int, h: int, d: int, guess: optional(oneOf([true, false])), top: optional(oneOf(TOPS)), doors: optional(oneOf(['horizontal'])), leaves: optional((v) => int(v) && (v as number) >= 1 && (v as number) <= MAX_LEAVES) })),
+    id, siteId: id, createdAt: str, name: str, wall: intOrNull, sideWall: optional(intOrNull), ceiling: int,
+    items: list(obj({ id, kind: oneOf(MODULES), x: int, y: int, w: int, h: int, d: int, guess: optional(oneOf([true, false])), side: optional(oneOf(['left', 'right'])), top: optional(oneOf(TOPS)), doors: optional(oneOf(['horizontal'])), leaves: optional((v) => int(v) && (v as number) >= 1 && (v as number) <= MAX_LEAVES) })),
   })),
   settings: list(settings),
   photos: list(obj({

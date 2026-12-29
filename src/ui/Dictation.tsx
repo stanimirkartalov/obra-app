@@ -4,7 +4,8 @@ import { db, newId } from '../db'
 import { lineFromDictation } from '../domain/dictation'
 import { materialFromDictation } from '../domain/materialDictation'
 import { knownMaterials, materialCost } from '../domain/materials'
-import { applyDictation, onFloor, type Drawing } from '../domain/drawing'
+import { applyDictation, type Drawing } from '../domain/drawing'
+import { numbered } from '../domain/drawingArt'
 import { formatMoney, formatQty } from '../domain/number'
 import { isReady, priceFromDictation, type PriceChange } from '../domain/priceDictation'
 import { roomsFromDictation, type RoomChange } from '../domain/roomDictation'
@@ -288,9 +289,9 @@ export function DrawingDictation({ drawing, onDraw }: { drawing: Drawing; onDraw
   return <Dictation<{ said: string; missed: string; next: Drawing }> direct about="drawing" label={t(drawing.items.length ? 'drawingFix' : 'drawingDictate')}
     hint={t('drawingHint')} example={t(drawing.items.length ? 'drawingFixExample' : 'drawingExample')} nothing="" addLabel=""
     read={async (said, ai) => {
-      // Моделът вижда елементите отляво надясно, както са номерирани на чертежа.
-      const base = { ...now.current, items: [...now.current.items].sort((a, b) => Number(!onFloor(a)) - Number(!onFloor(b)) || a.x - b.x || a.y - b.y) }
-      const read = await ai.readDrawing(said, base.items, base.wall)
+      // Моделът вижда елементите в реда, в който са номерирани на чертежа.
+      const base = { ...now.current, items: numbered(now.current.items) }
+      const read = await ai.readDrawing(said, base.items, base.wall, base.sideWall ?? null)
       if (!read.items.length && !base.items.length && read.wall === null) throw new AiError('empty')
       return [{ said, missed: read.missed ?? '', next: applyDictation(base, read, newId) }]
     }}

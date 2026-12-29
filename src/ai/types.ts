@@ -20,8 +20,8 @@ export interface AiProvider {
   readDictation(transcript: string, prices: PriceItem[], rooms: Room[]): Promise<DictatedItem[]>
   /** Помещения на обекта от диктовка. */
   readRooms(transcript: string): Promise<DictatedRoom[]>
-  /** Мебели по една стена. known са вече начертаните, а n в отговора е мястото им в него. */
-  readDrawing(transcript: string, known: Module[], wall: number | null): Promise<DictatedDrawing>
+  /** Мебели по стените на едно помещение. known са вече начертаните, а n в отговора е мястото им в него. */
+  readDrawing(transcript: string, known: Module[], wall: number | null, sideWall: number | null): Promise<DictatedDrawing>
   /** Материали за една дейност. Запомнените цени не се пращат. */
   readMaterials(transcript: string, known: MaterialTemplate[]): Promise<DictatedMaterial[]>
   /** Дейности за ценоразписа. Записаните цени не се пращат. */
