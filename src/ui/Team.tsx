@@ -3,7 +3,7 @@ import { removeItem } from './remove'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteWorker, newId, setAssigned, restoreAssigned, saveWorker } from '../db'
-import { WORKER_COLORS, workerColors } from '../domain/shifts'
+import { byTime, clashes, WORKER_COLORS, workerColors } from '../domain/shifts'
 import { whatsappUrl } from '../domain/whatsapp'
 import type { Site, Worker } from '../domain/types'
 import { useT } from '../i18n'
@@ -94,7 +94,7 @@ export function TeamScreen() {
       {workers.map((w) => {
         if (editing?.id === w.id) return <div key={w.id}>{editor}</div>
         const assigned = sites.filter((s) => s.workerIds?.includes(w.id))
-        const now = today.filter((x) => x.workerId === w.id).map((x) => siteName(sites.find((s) => s.id === x.siteId))).filter(Boolean)
+        const now = today.filter((x) => x.workerId === w.id).sort(byTime)
         return (
           <div className="worker" key={w.id}>
             <Fold id={w.id} open={false} title={w.name} mark={<span className="avatar" data-person={colors.get(w.id)} aria-hidden="true">{initials(w.name)}</span>}
@@ -104,16 +104,14 @@ export function TeamScreen() {
                 {w.phone.trim() && <a className="button" href={whatsappUrl(w.phone, '')} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
                 <button onClick={() => setEditing(w)}>{t('edit')}</button>
               </div>
-              <h3>{t('todayTeam')}</h3>
-              <p>{now.length ? now.join(', ') : t('nothingToday')} <a href="#/week">{t('schedule')}</a></p>
-              <h3>{t('workerSites')}</h3>
-              {assigned.length === 0 ? <p className="muted">{t('notAssigned')}</p> : (
-                <ul className="plain">
-                  {assigned.map((s) => <li key={s.id}><a href={`#/site/${s.id}`}>{siteName(s)}</a></li>)}
-                </ul>
-              )}
+              <h3>{t('whereToday')}</h3>
+              {now.length === 0 ? <p>{t('nothingToday')}</p> : clashes(now).length > 0 ? (
+                <p className="clash">{t('clash')}: {now.map((x) => siteName(sites.find((s) => s.id === x.siteId))).join(' + ')}. {t('clashFix')}</p>
+              ) : now.map((x) => <p key={x.id}>{x.part && `${t(x.part)}: `}<a href={`#/site/${x.siteId}`}>{siteName(sites.find((s) => s.id === x.siteId)) || t('unnamed')}</a></p>)}
+              <p><a className="button" href="#/week">{t('openSchedule')}</a></p>
               {sites.length > 0 && (
-                <More title={t('assignSites')}>
+                <More title={`${t('workerSites')} ${assigned.length || t('none')}`}>
+                  <p className="muted">{t('workerSitesHint')}</p>
                   {sites.map((s) => (
                     <label className="check" key={s.id}>
                       <input type="checkbox" checked={!!s.workerIds?.includes(w.id)}

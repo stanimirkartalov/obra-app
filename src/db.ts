@@ -5,7 +5,7 @@ import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
 import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Job, type Material, type NeedRequest, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type DayPart, type Shift, type Site, type Worker } from './domain/types'
-import { byTime, fitDays, otherHalf, workerColors } from './domain/shifts'
+import { byTime, clashes, fitDays, otherHalf, workerColors } from './domain/shifts'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -166,14 +166,17 @@ export const setPart = (at: Shift, part: DayPart | undefined) =>
     if (part && others.length === 1) await db.shifts.update(others[0].id, { part: otherHalf(part) })
   })
 
-/** Оправя дни с точно два застъпващи се обекта: първият до обяд, вторият след обяд. */
-export const splitDays = (workerId: string, dates: string[]) =>
+/** Оправя застъпени дни: остава само избраният обект, а без избран двата обекта си делят деня. */
+export const solveDays = (workerId: string, dates: string[], keep?: string) =>
   db.transaction('rw', db.shifts, async () => {
     for (const date of dates) {
-      const two = (await db.shifts.where('date').equals(date).toArray()).filter((s) => s.workerId === workerId).sort(byTime)
-      if (two.length !== 2) continue
-      await db.shifts.update(two[0].id, { part: 'am' })
-      await db.shifts.update(two[1].id, { part: 'pm' })
+      const there = (await db.shifts.where('date').equals(date).toArray()).filter((s) => s.workerId === workerId).sort(byTime)
+      if (keep && there.some((s) => s.siteId === keep)) {
+        await db.shifts.bulkDelete(there.filter((s) => s.siteId !== keep).map((s) => s.id))
+      } else if (!keep && there.length === 2) {
+        await db.shifts.update(there[0].id, { part: 'am' })
+        await db.shifts.update(there[1].id, { part: 'pm' })
+      }
     }
   })
 
@@ -187,7 +190,9 @@ export const copyLastDay = (date: string) =>
     if (!last) return
     const finished = new Set((await db.sites.filter((s) => !!s.done).toArray()).map((s) => s.id))
     const source = await db.shifts.where('date').equals(last.date).toArray()
-    await db.shifts.bulkPut(source.filter((s) => !finished.has(s.siteId)).map((s) => ({ ...shift(date, s.workerId, s.siteId), ...(s.part && { part: s.part }) })))
+    // Старо застъпване не се пренася в новия ден.
+    const clash = (workerId: string) => clashes(source.filter((s) => s.workerId === workerId)).length > 0
+    await db.shifts.bulkPut(source.filter((s) => !finished.has(s.siteId) && !clash(s.workerId)).map((s) => ({ ...shift(date, s.workerId, s.siteId), ...(s.part && { part: s.part }) })))
   })
 
 export const deleteWorker = (id: string) =>

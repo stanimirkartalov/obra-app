@@ -4,7 +4,7 @@ import { copyLastDay, db } from '../db'
 import { addDays, formatDate, monthGrid, shiftMonth } from '../domain/quote'
 import { planCode, toLines } from '../domain/jobs'
 import { whatsappUrl } from '../domain/whatsapp'
-import { byTime, workerColors } from '../domain/shifts'
+import { byTime, clashes, workerColors } from '../domain/shifts'
 import type { Shift, Site, Worker } from '../domain/types'
 import { LangContext, useT } from '../i18n'
 import { initials } from './Clients'
@@ -109,7 +109,7 @@ export function WeekScreen() {
                 return (
                   <div className={`worker ${mine.length ? '' : 'free'}`} key={w.id}>
                     <Fold id={w.id} open={false} title={w.name} mark={<span className="avatar" data-person={colors.get(w.id)} aria-hidden="true">{initials(w.name)}</span>}
-                      summary={mine.length ? mine.map((s) => <strong className="trade" key={s.id}>{s.part && `${t(s.part)}: `}{nameById(s.siteId)}</strong>) : t('freeWorker')}>
+                      summary={mine.length ? <>{clashes(mine).length > 0 && <strong className="urgent">{t('clash')}</strong>}{mine.map((s) => <strong className="trade" key={s.id}>{s.part && `${t(s.part)}: `}{nameById(s.siteId)}</strong>)}</> : t('freeWorker')}>
                       <WorkerPlan workerId={w.id} name={w.name} day={day} sites={sites} siteName={nameById} tone={tone} />
                       {planned(w).length > 0 && (
                         <p><a className="button primary" href={whatsappUrl(w.phone, planText(w))} target="_blank" rel="noopener noreferrer"

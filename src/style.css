@@ -387,3 +387,6 @@ section.card[data-tone]:not(.fold) { border-top: 4px solid var(--tone); }
 .swatches button { min-width: 0; padding: 0; border: 0; background: var(--person); color: #fff; font-weight: 650; }
 .swatches [aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--accent); font-size: 1.3rem; }
 .swatches small { grid-column: 1 / -1; }
+.clash button { margin: 0 8px 8px 0; }
+.worker .fold-summary .urgent { justify-self: start; font-weight: 650; }
+.fold-summary .urgent::first-letter, p.clash::first-letter { text-transform: uppercase; }
