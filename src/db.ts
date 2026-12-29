@@ -3,7 +3,7 @@ import type { BackupData } from './domain/backup'
 import { isBlank, linkClients } from './domain/clients'
 import { samplePrices } from './domain/samplePrices'
 import { addDays, todayIso } from './domain/quote'
-import { emptyCompany, type AudioChunk, type Client, type ClientRecord, type Material, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
+import { emptyCompany, type AudioChunk, type Bought, type Client, type ClientRecord, type Material, type Payment, type Photo, type PriceItem, type Protocol, type Quote, type QuoteLine, type Room, type Recording, type Settings, type Shift, type Site, type Worker } from './domain/types'
 
 export const db = new Dexie('obra-app') as Dexie & {
   sites: EntityTable<Site, 'id'>
@@ -17,6 +17,8 @@ export const db = new Dexie('obra-app') as Dexie & {
   workers: EntityTable<Worker, 'id'>
   shifts: EntityTable<Shift, 'id'>
   clients: EntityTable<ClientRecord, 'id'>
+  payments: EntityTable<Payment, 'id'>
+  bought: EntityTable<Bought, 'id'>
 }
 
 db.version(1).stores({
@@ -44,6 +46,8 @@ db.version(5).stores({ clients: 'id, name', sites: 'id, createdAt, clientId' }).
   await tx.table('clients').bulkAdd(clients)
   await tx.table('sites').bulkPut(sites)
 })
+
+db.version(6).stores({ payments: 'id, siteId', bought: 'id, siteId' })
 
 db.on('populate', () => {
   db.settings.add({
@@ -148,6 +152,8 @@ export const deleteSite = (id: string) =>
     await db.shifts.where('siteId').equals(id).delete()
     await db.photos.where('siteId').equals(id).delete()
     await db.quotes.where('siteId').equals(id).delete()
+    await db.payments.where('siteId').equals(id).delete()
+    await db.bought.where('siteId').equals(id).delete()
     const site = await db.sites.get(id)
     await db.sites.delete(id)
     if (site) await dropBlankClient(site.clientId)
@@ -159,10 +165,13 @@ export const emptySites = () =>
     const blank = await db.sites.filter((s) => isBlank(s.client) && !s.address.trim() && !s.notes.trim() && !s.rooms.length
       && !s.startDate && !s.endDate && !s.done && !s.priority && !s.workerIds?.length).toArray()
     const used = new Set<string>()
-    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts])
+    for (const table of [db.photos, db.quotes, db.recordings, db.protocols, db.shifts, db.payments])
       for (const s of blank) if (await table.where('siteId').equals(s.id).count()) used.add(s.id)
     return blank.map((s) => s.id).filter((id) => !used.has(id))
   })
+
+export const setBought = (siteId: string, parts: { id: string; qty: number }[], bought: boolean) =>
+  bought ? db.bought.bulkPut(parts.map((p) => ({ ...p, siteId }))) : db.bought.bulkDelete(parts.map((p) => p.id))
 
 export const deleteSites = (ids: string[]) =>
   db.transaction('rw', db.tables, async () => { for (const id of ids) await deleteSite(id) })
@@ -229,6 +238,8 @@ export const readAll = (): Promise<BackupData> =>
     protocols: await db.protocols.toArray(),
     workers: await db.workers.toArray(),
     shifts: await db.shifts.toArray(),
+    payments: await db.payments.toArray(),
+    bought: await db.bought.toArray(),
     settings: await db.settings.toArray(),
   }))
 
@@ -245,5 +256,7 @@ export const replaceAll = (data: BackupData) =>
     await db.protocols.bulkAdd(data.protocols)
     await db.workers.bulkAdd(data.workers)
     await db.shifts.bulkAdd(data.shifts)
+    await db.payments.bulkAdd(data.payments)
+    await db.bought.bulkAdd(data.bought)
     await db.settings.bulkAdd(data.settings.length ? data.settings : current)
   })

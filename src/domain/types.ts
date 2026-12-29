@@ -197,6 +197,26 @@ export interface Quote {
   approved: null | { at: string; company: Company; client: Client; address: string }
 }
 
+export const PAYMENT_KINDS = ['deposit', 'payment'] as const
+
+/** Получени пари по обект. Само за майстора; не е фактура. */
+export interface Payment {
+  id: string
+  siteId: string
+  date: string
+  amount: number
+  kind: (typeof PAYMENT_KINDS)[number]
+  note: string
+  createdAt: string
+}
+
+/** Колко е купено от даден материал в оферта; id е на материала. */
+export interface Bought {
+  id: string
+  siteId: string
+  qty: number
+}
+
 export interface Settings {
   key: 'main'
   lang: 'bg' | 'es'

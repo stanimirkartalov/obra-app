@@ -10,6 +10,8 @@ import { startHealth } from './health'
 import { StuckNote } from './ui/Health'
 import { lastDeleted, revision, UNDO_MS } from './ui/remove'
 import { useStore } from './store'
+import { MoneyScreen } from './ui/Money'
+import { ShoppingScreen } from './ui/Shopping'
 import { PricesScreen } from './ui/Prices'
 import { QuoteScreen } from './ui/QuoteScreen'
 import { SettingsScreen } from './ui/SettingsScreen'
@@ -38,6 +40,8 @@ function Screen({ route, id }: { route: string; id: string }) {
   if (route === 'team') return <TeamScreen />
   if (route === 'week') return <WeekScreen />
   if (route === 'prices') return <PricesScreen />
+  if (route === 'money') return <MoneyScreen />
+  if (route === 'shopping') return <ShoppingScreen />
   if (route === 'settings') return <SettingsScreen />
   return <SiteList />
 }
